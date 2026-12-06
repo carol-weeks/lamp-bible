@@ -528,6 +528,26 @@ def button(text, cb, desc=None):
     return b
 
 
+def link(text, cb, desc):
+    """A real, underlined web link. Screen readers call it a link; desc says where it goes."""
+    b = Gtk.LinkButton.new_with_label("https://www.youtube.com/", text)
+    b.set_use_underline(True)
+    b.set_halign(Gtk.Align.START)
+    b.get_style_context().add_class("weblink")
+    lab = b.get_child()
+    if isinstance(lab, Gtk.Label):
+        lab.set_line_wrap(True)
+        lab.set_xalign(0)
+    b.connect("activate-link", lambda *_: (cb(), True)[1])
+    acc = b.get_accessible()
+    if acc is not None:
+        acc.set_description(desc)
+        if Atk is not None:
+            acc.set_role(Atk.Role.LINK)
+    b.set_tooltip_text(desc)
+    return b
+
+
 def mnemonic_safe(text):
     return text.replace("_", "__")
 
@@ -1424,12 +1444,17 @@ class Window(Gtk.ApplicationWindow):
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.reading = False
         self.loading = False
+        self.stacked_rows = set()
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         root.set_border_width(8)
         self.add(root)
         self.nb = Gtk.Notebook()
+        # Tabs go down the left side, so all ten can be seen at once.
+        self.nb.set_tab_pos(Gtk.PositionType.LEFT)
         self.nb.set_scrollable(True)
+        self.nb.get_style_context().add_class("maintabs")
+        name(self.nb, f"{APP_NAME} sections")
         root.pack_start(self.nb, True, True, 0)
         self.status = Gtk.Label(xalign=0, wrap=True, selectable=True)
         name(self.status, "Status")
@@ -1445,7 +1470,7 @@ class Window(Gtk.ApplicationWindow):
             page = builder()
             page.set_border_width(6)
             n = len(self.pages) + 1
-            tab = Gtk.Label(label=title)
+            tab = Gtk.Label(label=title, xalign=0)
             tab.set_tooltip_text(f"Control+{n % 10}")
             name(tab, f"{title}, tab {n} of {len(TAB_TITLES)}, Control+{n % 10}")
             self.nb.append_page(page, tab)
@@ -1601,7 +1626,7 @@ class Window(Gtk.ApplicationWindow):
         row.pack_start(self.plan_done_btn, False, False, 0)
         box.pack_start(row, False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("Our Daily _Bread website", self.open_odb,
+        row.pack_start(link("Our Daily _Bread website (opens your web browser)", self.open_odb,
                               "Opens today's Our Daily Bread devotional at odb.org in your web browser. "
                               "It is not part of this app."), False, False, 0)
         box.pack_start(row, False, False, 0)
@@ -1766,11 +1791,15 @@ class Window(Gtk.ApplicationWindow):
             self.go_to(*self.devo_ref)
 
     def open_odb(self):
+        self.open_web("https://www.odb.org/", "Our Daily Bread at odb.org")
+
+    def open_web(self, url, what):
+        """Open a web link, and always say what happened."""
         try:
-            Gtk.show_uri_on_window(self, "https://www.odb.org/", Gdk.CURRENT_TIME)
-            self.announce("Opening Our Daily Bread in your web browser.", voice=False)
+            Gtk.show_uri_on_window(self, url, Gtk.get_current_event_time())
+            self.announce(f"Opening {what} in your web browser.", voice=False)
         except GLib.Error:
-            self.announce("Could not open the web browser. The address is odb.org.", sound="wrong", voice=False)
+            self.announce(f"Could not open {what}. No web browser was found.", sound="wrong", voice=False)
 
     def speak_text(self, text):
         """Read some text aloud with the chosen audio: the built-in voice or the screen reader."""
@@ -2456,7 +2485,7 @@ class Window(Gtk.ApplicationWindow):
         box.set_border_width(4)
         outer.add(box)
         box.pack_start(heading("Music"), False, False, 0)
-        box.pack_start(Gtk.Label(label="Music buttons open YouTube in your web browser, where you can listen. "
+        box.pack_start(Gtk.Label(label="Underlined music links open YouTube in your web browser, where you can listen. "
                                        "The music is not part of this app.", xalign=0, wrap=True), False, False, 0)
 
         box.pack_start(heading("Classic Hymns"), False, False, 4)
@@ -2470,32 +2499,31 @@ class Window(Gtk.ApplicationWindow):
         name(self.hymn_label, "About this hymn")
         box.pack_start(self.hymn_label, False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("_Listen to this hymn", lambda: self.open_music(
-            lamp_data.HYMNS[self.hymn_combo.get_active()][0] + " hymn")), False, False, 0)
+        box.pack_start(link("_Listen to this hymn on YouTube", lambda: self.open_music(
+            lamp_data.HYMNS[self.hymn_combo.get_active()][0] + " hymn",
+            lamp_data.HYMNS[self.hymn_combo.get_active()][0]),
+            "Opens YouTube in your web browser"), False, False, 0)
         row.pack_start(button("Hear its _story", lambda: self.speak_text(self.hymn_label.get_text())), False, False, 0)
         row.pack_start(button("Read the _Bible passage", lambda: self.go_to(
             *(parse_ref(lamp_data.HYMNS[self.hymn_combo.get_active()][3]) or (0, 1, 1)))), False, False, 0)
         box.pack_start(row, False, False, 0)
 
         box.pack_start(heading("Gospel Music of All Kinds"), False, False, 4)
-        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, homogeneous=True)
         for title, desc, query in lamp_data.MUSIC_STYLES:
-            b = Gtk.Button(label=title)
-            name(b, f"{title}. {desc}", desc)
-            b.connect("clicked", lambda _b, q=query: self.open_music(q))
-            grid.add(b)
-        box.pack_start(grid, False, False, 0)
+            box.pack_start(link(mnemonic_safe(f"{title} on YouTube. {desc}"),
+                                lambda q=query, t=title: self.open_music(q, t),
+                                "Opens YouTube in your web browser"), False, False, 0)
 
         box.pack_start(heading("Gospel Music in Other Languages"), False, False, 4)
         self.lang_combo = Gtk.ComboBoxText()
         for lang, _q in lamp_data.MUSIC_LANGUAGES:
             self.lang_combo.append_text(lang)
         self.lang_combo.set_active(0)
-        row = Gtk.Box(spacing=6)
-        row.pack_start(labelled("_Language", self.lang_combo, False), False, False, 0)
-        row.pack_start(button("Open music in this lan_guage", lambda: self.open_music(
-            lamp_data.MUSIC_LANGUAGES[self.lang_combo.get_active()][1])), False, False, 0)
-        box.pack_start(row, False, False, 0)
+        box.pack_start(labelled("L_anguage", self.lang_combo, False), False, False, 0)
+        box.pack_start(link("Open music in this lan_guage on YouTube", lambda: self.open_music(
+            lamp_data.MUSIC_LANGUAGES[self.lang_combo.get_active()][1],
+            lamp_data.MUSIC_LANGUAGES[self.lang_combo.get_active()][0] + " music"),
+            "Opens YouTube in your web browser"), False, False, 0)
         box.pack_start(Gtk.Label(label="Bibles in other languages: in the Read tab, choose Spanish, French, German "
                                        "or Portuguese under Translation.", xalign=0, wrap=True), False, False, 0)
         self.show_hymn()
@@ -2505,13 +2533,9 @@ class Window(Gtk.ApplicationWindow):
         title, writer, year, passage, about = lamp_data.HYMNS[max(0, self.hymn_combo.get_active())]
         self.hymn_label.set_text(f"{title}. Written by {writer}, {year}. Bible passage: {passage}. {about}")
 
-    def open_music(self, query):
+    def open_music(self, query, what="music"):
         url = "https://www.youtube.com/results?search_query=" + GLib.uri_escape_string(query, None, False)
-        try:
-            Gtk.show_uri_on_window(self, url, Gdk.CURRENT_TIME)
-            self.announce("Opening music in your web browser.", voice=False)
-        except GLib.Error:
-            self.announce("Could not open the web browser.", sound="wrong", voice=False)
+        self.open_web(url, f"{what} on YouTube")
 
     # ---- my house: avatar and shop ----------------------------------------
     def build_house(self):
@@ -2830,7 +2854,7 @@ class Window(Gtk.ApplicationWindow):
                               "A few multiple choice questions about this story or lesson"), False, False, 0)
         row.pack_start(button("Kids _quiz", self.open_kids_quiz, "Six easy questions about Bible stories"),
                        False, False, 0)
-        row.pack_start(button("_VeggieTales videos", self.open_veggietales,
+        box.pack_end(link("_VeggieTales videos on YouTube", self.open_veggietales,
                               "Opens a YouTube search for the official VeggieTales videos in your web browser. "
                               "They are not part of this app."), False, False, 0)
         box.pack_start(row, False, False, 0)
@@ -2869,12 +2893,8 @@ class Window(Gtk.ApplicationWindow):
         self.open_game(quiz)
 
     def open_veggietales(self):
-        try:
-            Gtk.show_uri_on_window(self, "https://www.youtube.com/results?search_query=VeggieTales+official",
-                                   Gdk.CURRENT_TIME)
-            self.announce("Opening VeggieTales videos in your web browser.", voice=False)
-        except GLib.Error:
-            self.announce("Could not open the web browser.", sound="wrong", voice=False)
+        self.open_web("https://www.youtube.com/results?search_query=VeggieTales+official",
+                      "VeggieTales videos on YouTube")
 
     # ---- settings -------------------------------------------------------
     def build_settings(self):
@@ -3050,6 +3070,13 @@ class Window(Gtk.ApplicationWindow):
 
     def apply_look(self):
         css = ".question { font-size: 125%; font-weight: bold; }\n"
+        # The chosen tab, web links and keyboard focus must be easy to see in every look.
+        css += (".maintabs > header tab { padding: 8px 12px; }\n"
+                ".maintabs > header tab:checked, .maintabs > header tab:checked label "
+                "{ background-color: #5b3a8c; background-image: none; color: #ffffff; font-weight: bold; }\n"
+                ".weblink label { text-decoration-line: underline; }\n"
+                "button:focus, tab:focus, row:focus, notebook:focus > header tab:checked "
+                "{ outline-color: #e07b00; outline-style: solid; outline-width: 3px; outline-offset: -3px; }\n")
         pt = SIZES.get(self.s["size"])
         if pt:
             css += f"* {{ font-size: {pt}pt; }}\n.question {{ font-size: {int(pt * 1.25)}pt; }}\n"
@@ -3059,11 +3086,34 @@ class Window(Gtk.ApplicationWindow):
             css += ("window, window * { background-color: #000000; color: #ffff00; }\n"
                     "button, entry, combobox, spinbutton { background-image: none; border: 2px solid #ffff00; }\n"
                     "row:selected, row:selected *, selection, *:selected { background-color: #ffff00; color: #000000; }\n"
+                    ".maintabs > header tab { border: 2px solid #ffff00; }\n"
+                    ".maintabs > header tab:checked, .maintabs > header tab:checked label "
+                    "{ background-color: #ffff00; color: #000000; }\n"
+                    "notebook:focus > header tab:checked { outline-color: #0000ff; }\n"
                     "*:focus { outline-color: #00ffff; outline-style: solid; outline-width: 3px; }\n")
         try:
             self.css.load_from_data(css.encode())
         except GLib.Error:
             pass
+        GLib.idle_add(self.fit_rows)
+
+    def fit_rows(self):
+        """Stack rows that are too wide for the text size, so every button and link stays on the screen."""
+        def walk(w):
+            if isinstance(w, (Gtk.Button, Gtk.ComboBox, Gtk.ListBox)) or not isinstance(w, Gtk.Container):
+                return
+            if type(w) is Gtk.Box:
+                if w in self.stacked_rows:
+                    w.set_orientation(Gtk.Orientation.HORIZONTAL)
+                    self.stacked_rows.discard(w)
+                if w.get_orientation() == Gtk.Orientation.HORIZONTAL and w.get_preferred_width()[0] > 760:
+                    w.set_orientation(Gtk.Orientation.VERTICAL)
+                    self.stacked_rows.add(w)
+            for c in w.get_children():
+                walk(c)
+        for page in self.pages:
+            walk(page)
+        return False
 
     def show_help(self):
         d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO,
@@ -3072,6 +3122,7 @@ class Window(Gtk.ApplicationWindow):
             "Control+1 to 9 and 0: Today, Read, Search, Dictionary, Saved Verses, Games, Kids, Music, "
             "My House, Settings.\n"
             "Control+Page Down and Control+Page Up: next and previous tab.\n"
+            "Underlined links open your web browser. Press Enter or Space on a link.\n"
             "Control+K: look up a word in the Bible dictionary.\n"
             "Control+L: go to a verse, like John 3:16.\n"
             "Control+F: search.\n"
@@ -3108,6 +3159,11 @@ class Window(Gtk.ApplicationWindow):
         page = self.nb.get_current_page()
         if ctrl and Gdk.KEY_0 <= k <= Gdk.KEY_9:
             self.nb.set_current_page((k - Gdk.KEY_1) % 10)
+            GLib.idle_add(self.focus_page)
+            return True
+        if ctrl and not alt and k in (Gdk.KEY_Page_Down, Gdk.KEY_Page_Up, Gdk.KEY_KP_Page_Down, Gdk.KEY_KP_Page_Up):
+            step = 1 if k in (Gdk.KEY_Page_Down, Gdk.KEY_KP_Page_Down) else -1
+            self.nb.set_current_page((page + step) % len(TAB_TITLES))
             GLib.idle_add(self.focus_page)
             return True
         if ctrl and k in (Gdk.KEY_l, Gdk.KEY_L):
@@ -3185,6 +3241,12 @@ class Window(Gtk.ApplicationWindow):
             if row:
                 self.marks.select_row(row)
                 row.grab_focus()
+            else:
+                self.pages[page].child_focus(Gtk.DirectionType.TAB_FORWARD)
+        elif page == P_HOUSE:
+            self.house_diamonds.grab_focus()
+        elif page == P_SETTINGS:
+            self.profile_combo.grab_focus()
         elif page == P_GAMES:
             if self.current_game:
                 self.current_game.focus_first()

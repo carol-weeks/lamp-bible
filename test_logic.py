@@ -301,6 +301,30 @@ def run_tests(app):
     check(win.selected_verse() == 2, "screen reader reading moved to verse 2")
     win.stop_reading()
     check(not win.reading and win.sr_timer is None, "screen reader reading stopped")
+    # ---- every tab takes keyboard focus, and every web link opens and is called a link ----
+    for n, title in enumerate(lb.TAB_TITLES):
+        win.nb.set_current_page(n)
+        win.focus_page()
+        f = win.get_focus()
+        check(f is not None and f.is_ancestor(win.pages[n]), f"focus goes into the {title} tab")
+    opened = []
+    real_open, win.open_web = win.open_web, lambda url, what: opened.append(url)
+
+    def links(w):
+        if isinstance(w, Gtk.LinkButton):
+            yield w
+        if isinstance(w, Gtk.Container):
+            for c in w.get_children():
+                yield from links(c)
+    found = [x for p in win.pages for x in links(p)]
+    check(len(found) == len(lamp_data.MUSIC_STYLES) + 4, f"all web links are present, found {len(found)}")
+    for x in found:
+        x.clicked()
+        acc = x.get_accessible()
+        check(acc.get_role() == lb.Atk.Role.LINK and acc.get_name() and acc.get_description(),
+              f"link is labelled: {x.get_label()}")
+    check(len(opened) == len(found) and all(u.startswith("https://") for u in opened), "every web link opens")
+    win.open_web = real_open
     for size in lb.SIZES:
         for look in lb.LOOKS:
             win.s["size"], win.s["look"] = size, look

@@ -37,6 +37,7 @@ Every control works from the keyboard and is labelled for the Orca screen reader
 Control+1 to 9 and 0 switch tabs (Today, Read, Search, Dictionary, Saved Verses, Games, Kids, Music, My House,
 Settings). Control+Page Down and Control+Page Up move to the next and previous tab.
 Control+L go to a verse. Control+F search. Control+K dictionary. F5 read aloud or pause. Escape stop.
+Underlined links open your web browser: press Enter or Space on a link.
 Control+D bookmark. Control+H highlight. Alt+N and Alt+P next and previous chapter. F1 help.
 
 ## Build and run

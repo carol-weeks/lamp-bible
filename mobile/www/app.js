@@ -68,9 +68,15 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const btn = (text, onclick, extra) => h("button", Object.assign({ type: "button", onclick }, extra || {}), text);
+/** Choosing from a list can redraw the tab. Put focus back on the same list so a screen reader keeps its place. */
+function keepFocus(el, label) {
+  if (el.isConnected) return;
+  const again = [...document.querySelectorAll("main section:not([hidden]) select")].find(x => x.dataset.label === label);
+  if (again) again.focus();
+}
 function select(label, options, value, onchange) {
   const id = "s" + Math.random().toString(36).slice(2);
-  const s = h("select", { id, onchange: e => onchange(e.target.value) },
+  const s = h("select", { id, "data-label": label, onchange: e => { onchange(e.target.value); keepFocus(s, label); } },
     options.map(([v, t]) => h("option", { value: v, selected: String(v) === String(value) }, t)));
   return h("label", { for: id }, label + " ", s);
 }
@@ -184,7 +190,13 @@ function play(name) {
     o.connect(g).connect(actx.destination); o.start(t0 + at); o.stop(t0 + at + dur + 0.05);
   }
 }
-function openLink(url) { if (NATIVE && NATIVE.openUrl) NATIVE.openUrl(url); else window.open(url, "_blank", "noopener"); }
+/** A real web link: underlined to see, and called a link by screen readers. The words say where it goes. */
+function link(text, url, what, cls = "") {
+  return h("a", { class: ("weblink " + cls).trim(), href: url, target: "_blank", rel: "noopener noreferrer", onclick: e => {
+    announce(`Opening ${what} in your web browser.`, { voice: false });
+    if (NATIVE && NATIVE.openUrl) { e.preventDefault(); NATIVE.openUrl(e.currentTarget.href); }
+  } }, text);
+}
 
 // ---------------------------------------------------------------- Bible data
 const bibles = {};
@@ -305,8 +317,7 @@ renderers.today = () => {
   const row = h("div", { class: "row" }, btn("Listen to the devotional", () => speakText(text)));
   if (ref) row.append(btn("Open the passage", () => goTo(...ref)));
   if (S.devo === 4) row.append(btn("Mark today's plan reading done", planDone));
-  row.append(btn("Our Daily Bread website", () => openLink("https://www.odb.org/"),
-    { "aria-description": "Opens odb.org in your web browser. It is not part of this app." }));
+  row.append(link("Our Daily Bread website (opens your web browser)", "https://www.odb.org/", "Our Daily Bread"));
   s.append(row);
 
   s.append(h("h3", {}, "Daily Quiz"));
@@ -961,31 +972,30 @@ renderers.kids = () => {
       btn("Answer questions", () => openGame("storycheck"), { class: "primary" }),
       btn("Read it in the Bible", () => goTo(...ref)),
       btn("Kids quiz", () => openGame("kids")),
-      btn("VeggieTales videos", () => openLink("https://www.youtube.com/results?search_query=VeggieTales+official"),
-        { "aria-description": "Opens YouTube in your web browser. VeggieTales is not part of this app." })));
+      link("VeggieTales videos (opens YouTube)", "https://www.youtube.com/results?search_query=VeggieTales+official", "VeggieTales videos")));
   const pick = (k, n) => () => { kidsItem = [k, n]; renderers.kids(); document.getElementById("kidstitle").focus(); };
   s.append(h("h3", {}, "Bible stories"), h("ul", { class: "list" }, L.KIDS_STORIES.map((st, n) => h("li", {}, btn(st[0], pick("story", n), { class: "item" })))),
     h("h3", {}, "Learn about God"), h("ul", { class: "list" }, L.KIDS_LESSONS.map((le, n) => h("li", {}, btn(le[0], pick("lesson", n), { class: "item" })))));
 };
 
 // ---------------------------------------------------------------- Music
-const youtube = q => openLink("https://www.youtube.com/results?search_query=" + encodeURIComponent(q));
+const youtube = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
 let hymnIndex = 0, langIndex = 0;
 renderers.music = () => {
   const s = section("music");
-  s.append(heading("music", "Music"), h("p", {}, "Music buttons open YouTube in your web browser, where you can listen. The music is not part of this app."));
+  s.append(heading("music", "Music"), h("p", {}, "Underlined music links open YouTube in your web browser, where you can listen. The music is not part of this app."));
   const [title, writer, year, passage, about] = L.HYMNS[hymnIndex];
   const text = `${title}. Written by ${writer}, ${year}. Bible passage: ${passage}. ${about}`;
   s.append(h("h3", {}, "Classic Hymns"),
     h("div", { class: "row" }, select("Hymn", L.HYMNS.map((x, i) => [i, `${x[0]}, ${x[2]}`]), hymnIndex, v => { hymnIndex = +v; renderers.music(); })),
     h("p", { class: "card", tabindex: "0" }, text),
-    h("div", { class: "row" }, btn("Listen to this hymn", () => youtube(title + " hymn"), { class: "primary" }),
+    h("div", { class: "row" }, link("Listen to this hymn (opens YouTube)", youtube(title + " hymn"), title),
       btn("Hear its story", () => speakText(text)), btn("Read the Bible passage", () => goTo(...parseRef(passage)))));
   s.append(h("h3", {}, "Gospel Music of All Kinds"),
-    h("ul", { class: "list" }, L.MUSIC_STYLES.map(([t, d, q]) => h("li", {}, btn(`${t}. ${d}`, () => youtube(q), { class: "item" })))));
+    h("ul", { class: "list" }, L.MUSIC_STYLES.map(([t, d, q]) => h("li", {}, link(`${t}. ${d} (opens YouTube)`, youtube(q), t, "item")))));
   s.append(h("h3", {}, "Gospel Music in Other Languages"),
-    h("div", { class: "row" }, select("Language", L.MUSIC_LANGUAGES.map((x, i) => [i, x[0]]), langIndex, v => { langIndex = +v; }),
-      btn("Open music in this language", () => youtube(L.MUSIC_LANGUAGES[langIndex][1]))),
+    h("div", { class: "row" }, select("Language", L.MUSIC_LANGUAGES.map((x, i) => [i, x[0]]), langIndex, v => { langIndex = +v; renderers.music(); }),
+      link(`Open ${L.MUSIC_LANGUAGES[langIndex][0]} music (opens YouTube)`, youtube(L.MUSIC_LANGUAGES[langIndex][1]), L.MUSIC_LANGUAGES[langIndex][0] + " music")),
     h("p", {}, "Bibles in other languages: in the Read tab, choose Spanish, French, German or Portuguese under Translation."));
 };
 
@@ -1148,6 +1158,7 @@ tablist.addEventListener("keydown", e => {
   e.preventDefault();
   const name = TAB_ORDER[(to + TAB_ORDER.length) % TAB_ORDER.length];
   game = null; showTab(name, false); document.getElementById("tabbtn-" + name).focus();
+  announce(`${TAB_NAMES[name]} tab, ${TAB_ORDER.indexOf(name) + 1} of ${TAB_ORDER.length}.`, { voice: false });
 });
 (async () => {
   applyLook();
