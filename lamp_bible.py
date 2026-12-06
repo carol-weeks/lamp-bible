@@ -74,7 +74,13 @@ ALIASES = {
 TRANSLATIONS = {
     "kjv": ("King James Version", "kjv.tsv.gz"),
     "web": ("World English Bible", "web.tsv.gz"),
+    "rv1909": ("Spanish: Reina-Valera 1909", "rv1909.tsv.gz"),
+    "lsg": ("French: Louis Segond 1910", "lsg.tsv.gz"),
+    "luther": ("German: Luther 1912", "luther.tsv.gz"),
+    "almeida": ("Portuguese: Almeida", "almeida.tsv.gz"),
 }
+# The voice language for reading each translation aloud
+VOICES = {"kjv": "en-us", "web": "en-us", "rv1909": "es", "lsg": "fr", "luther": "de", "almeida": "pt"}
 
 
 def book_number(key):
@@ -225,14 +231,15 @@ class Speaker:
         self.cb = None
         self.queue = []
         self.rate = 170
+        self.voice = "en-us"
         self.poll_id = None
 
-    def say(self, text, urgent=False, done=None):
+    def say(self, text, urgent=False, done=None, voice=None):
         if urgent:
             self.stop()
         if not text or not self.exe:
             return
-        self.queue.append((spoken(text), done))
+        self.queue.append((spoken(text), done, voice or "en-us"))
         if self.poll_id is None:
             self.poll_id = GLib.timeout_add(60, self._tick)
 
@@ -245,9 +252,9 @@ class Speaker:
             if cb:
                 cb()
         if self.proc is None and self.queue:
-            text, self.cb = self.queue.pop(0)
+            text, self.cb, voice = self.queue.pop(0)
             try:
-                self.proc = subprocess.Popen([self.exe, "-s", str(self.rate), "--", text],
+                self.proc = subprocess.Popen([self.exe, "-s", str(self.rate), "-v", voice, "--", text],
                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError:
                 self.proc, self.cb = None, None
@@ -365,18 +372,55 @@ def screen_reader_running():
 # --------------------------------------------------------------------------
 # Settings
 # --------------------------------------------------------------------------
-CONFIG = os.path.join(GLib.get_user_config_dir(), "lamp-bible", "settings.json")
+CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "lamp-bible")
+PROFILE_DIR = os.path.join(CONFIG_DIR, "profiles")
+OLD_CONFIG = os.path.join(CONFIG_DIR, "settings.json")
+
+
+def profile_file(profile):
+    safe = re.sub(r"[^A-Za-z0-9 _-]", "", profile).strip() or "Me"
+    return os.path.join(PROFILE_DIR, safe + ".json")
+
+
+def list_profiles():
+    try:
+        names = sorted(f[:-5] for f in os.listdir(PROFILE_DIR) if f.endswith(".json"))
+    except OSError:
+        names = []
+    return names or ["Me"]
+
+
+def current_profile():
+    try:
+        with open(os.path.join(CONFIG_DIR, "current.txt")) as f:
+            name_ = f.read().strip()
+            if name_:
+                return name_
+    except OSError:
+        pass
+    return "Me"
+
+
+def set_current_profile(profile):
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(os.path.join(CONFIG_DIR, "current.txt"), "w") as f:
+        f.write(profile)
+
+
 DEFAULTS = {"translation": "kjv", "book": 42, "chapter": 3, "verse": 16, "bookmarks": [],
             "rate": 170, "numbers": True, "auto_next": True, "game_voice": None,
             "sounds": True, "size": "Normal", "look": "System", "best": {},
             "read_with": "voice", "highlights": {}, "hl_color": "Yellow",
             "streak": 0, "best_streak": 0, "last_day": None, "diamonds": 0, "unlocked": [],
             "read_log": {"date": None, "chapters": []}, "plan": {"key": "year", "day": 0},
-            "devo": 0, "topic": 0}
+            "devo": 0, "topic": 0, "house": {"rooms": ["living"], "items": []},
+            "avatar": {"name": "", "skin": "#c68e68", "hair": "short", "haircolor": "#1d1a17",
+                       "shirt": "#3a6fd8", "extra": "none", "friend": "none"}}
 HL_COLORS = {"Yellow": "#fff3a0", "Green": "#c8f0c0", "Blue": "#c4ddff", "Pink": "#ffd0e4"}
 HL_DARK = {"Yellow": "#6b5b00", "Green": "#245c24", "Blue": "#1f3f73", "Pink": "#702848"}
-P_TODAY, P_READ, P_SEARCH, P_DICT, P_SAVED, P_GAMES, P_KIDS, P_SETTINGS = range(8)
-TAB_TITLES = ["Today", "Read", "Search", "Dictionary", "Saved Verses", "Games", "Kids", "Settings"]
+P_TODAY, P_READ, P_SEARCH, P_DICT, P_SAVED, P_GAMES, P_KIDS, P_MUSIC, P_HOUSE, P_SETTINGS = range(10)
+TAB_TITLES = ["Today", "Read", "Search", "Dictionary", "Saved Verses", "Games", "Kids", "Music", "My House",
+              "Settings"]
 DIAMONDS_PER_DAY = 4
 SIZES = {"Normal": None, "Large": 15, "Extra large": 19, "Huge": 25}
 LOOKS = ["System", "Dark", "High contrast"]
@@ -384,28 +428,63 @@ DEVO_TYPES = ["Daily devotional", "Verse of the day reflection", "Devotional by 
               "Psalm and Proverb of the day", "Reading plan"]
 
 
-def load_settings():
+def load_settings(profile=None):
+    """Load one person's progress. Each person (profile) has their own file."""
+    profile = profile or current_profile()
+    # Move progress saved before profiles existed into the first profile.
+    if os.path.exists(OLD_CONFIG) and not os.path.isdir(PROFILE_DIR):
+        os.makedirs(PROFILE_DIR, exist_ok=True)
+        os.replace(OLD_CONFIG, profile_file("Me"))
     s = json.loads(json.dumps(DEFAULTS))
     try:
-        with open(CONFIG) as f:
+        with open(profile_file(profile)) as f:
             s.update(json.load(f))
     except (OSError, ValueError):
         pass
+    s["_profile"] = profile
     if s["game_voice"] is None:
         s["game_voice"] = not screen_reader_running()
     if s["translation"] not in TRANSLATIONS:
         s["translation"] = "kjv"
+    for key in ("house", "avatar", "read_log", "plan"):
+        merged = json.loads(json.dumps(DEFAULTS[key]))
+        if isinstance(s.get(key), dict):
+            merged.update(s[key])
+        s[key] = merged
     return s
 
 
 def save_settings(s):
     try:
-        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-        with open(CONFIG + ".tmp", "w") as f:
-            json.dump(s, f, indent=1)
-        os.replace(CONFIG + ".tmp", CONFIG)
+        path = profile_file(s.get("_profile", "Me"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w") as f:
+            json.dump({k: v for k, v in s.items() if k != "_profile"}, f, indent=1)
+        os.replace(path + ".tmp", path)
     except OSError:
         pass
+
+
+# Progress that can move between the computer and the phone: (desktop key, phone key)
+PORTABLE = [("streak", "streak"), ("best_streak", "bestStreak"), ("last_day", "lastDay"), ("diamonds", "diamonds"),
+            ("bookmarks", "bookmarks"), ("highlights", "highlights"), ("best", "best"), ("house", "house"),
+            ("avatar", "avatar"), ("read_log", "readLog"), ("plan", "plan"), ("translation", "translation")]
+
+
+def export_progress(s):
+    return {"lampBibleBackup": 1, "profile": s.get("_profile", "Me"),
+            "data": {phone: s[desk] for desk, phone in PORTABLE}}
+
+
+def import_progress(s, backup):
+    """Copy progress from a backup made on the computer or the phone. Returns True if it worked."""
+    if not isinstance(backup, dict) or backup.get("lampBibleBackup") != 1 or not isinstance(backup.get("data"), dict):
+        return False
+    for desk, phone in PORTABLE:
+        if phone in backup["data"] and type(backup["data"][phone]) is type(DEFAULTS[desk]) or \
+                (phone in backup["data"] and DEFAULTS[desk] is None):
+            s[desk] = backup["data"][phone]
+    return True
 
 
 # --------------------------------------------------------------------------
@@ -505,6 +584,10 @@ class Game(Gtk.Box):
         else:
             msg += f" Your best is {best['score']} out of {best['total']}."
         msg += " " + ("Wonderful!" if ratio >= 0.9 else "Well done!" if ratio >= 0.6 else "Keep practicing!")
+        if ratio >= 0.6:
+            self.win.s["diamonds"] += 1
+            save_settings(self.win.s)
+            msg += f" You earned 1 diamond. You have {self.win.s['diamonds']}."
         return msg, ("win" if ratio >= 0.6 else "done")
 
     def start(self):
@@ -683,8 +766,7 @@ class Trivia(ChoiceGame):
         for i, o in enumerate(self.options):
             self.opt.append(f"basic{i}", o)
         for key, title, cost, _qs in lamp_data.PACKS:
-            if key in self.win.s["unlocked"]:
-                self.opt.append(key, f"{title} (advanced)")
+            self.opt.append(key, f"{title} (advanced)")
         if not (keep and self.opt.set_active_id(keep)):
             self.opt.set_active(0)
 
@@ -1358,12 +1440,14 @@ class Window(Gtk.ApplicationWindow):
         self.checkin_msg = self.check_in()
         for title, builder in zip(TAB_TITLES, (self.build_today, self.build_reader, self.build_search,
                                                self.build_dictionary, self.build_saved, self.build_games,
-                                               self.build_kids, self.build_settings)):
+                                               self.build_kids, self.build_music, self.build_house,
+                                               self.build_settings)):
             page = builder()
             page.set_border_width(6)
             n = len(self.pages) + 1
             tab = Gtk.Label(label=title)
-            tab.set_tooltip_text(f"Control+{n}")
+            tab.set_tooltip_text(f"Control+{n % 10}")
+            name(tab, f"{title}, tab {n} of {len(TAB_TITLES)}, Control+{n % 10}")
             self.nb.append_page(page, tab)
             self.pages.append(page)
         self.nb.connect("switch-page", self.on_switch_page)
@@ -1374,6 +1458,7 @@ class Window(Gtk.ApplicationWindow):
         self.load_chapter(self.s["book"], self.s["chapter"], self.s["verse"], focus=False)
         self.refresh_today()
         self.nb.set_current_page(P_TODAY)
+        self.pages_ready = True
         GLib.timeout_add_seconds(60, self.minute_tick)
         GLib.idle_add(self.welcome)
 
@@ -1532,16 +1617,15 @@ class Window(Gtk.ApplicationWindow):
         row.pack_start(button("Take today's _quiz", self.open_daily_quiz), False, False, 0)
         box.pack_start(row, False, False, 0)
 
-        box.pack_start(heading("Rewards: advanced trivia"), False, False, 4)
-        box.pack_start(Gtk.Label(label=f"You earn {DIAMONDS_PER_DAY} diamonds every day you keep your streak. "
-                                       "Spend them to unlock harder trivia packs.", xalign=0, wrap=True),
-                       False, False, 0)
-        self.pack_buttons = {}
-        for key, title, cost, qs in lamp_data.PACKS:
-            b = Gtk.Button()
-            b.connect("clicked", lambda _b, k=key: self.on_pack(k))
-            self.pack_buttons[key] = b
-            box.pack_start(b, False, False, 0)
+        box.pack_start(heading("Rewards"), False, False, 4)
+        self.reward_label = text_label()
+        name(self.reward_label, "Rewards")
+        box.pack_start(self.reward_label, False, False, 0)
+        row = Gtk.Box(spacing=6)
+        row.pack_start(button("Go to My _House", lambda: self.nb.set_current_page(P_HOUSE)), False, False, 0)
+        row.pack_start(button("Play advanced _trivia", lambda: self.on_pack(lamp_data.PACKS[0][0]),
+                              "All the advanced trivia packs are open to everyone"), False, False, 0)
+        box.pack_start(row, False, False, 0)
         return outer
 
     def refresh_today(self):
@@ -1563,33 +1647,14 @@ class Window(Gtk.ApplicationWindow):
             self.quiz_label.set_text("Read a chapter today, then come back for a 4 question quiz on it. "
                                      "A chapter counts once it has been open in the Read tab for 20 seconds "
                                      "or read aloud.")
-        for key, title, cost, qs in lamp_data.PACKS:
-            b = self.pack_buttons[key]
-            if key in self.s["unlocked"]:
-                b.set_label(f"{mnemonic_safe(title)}: unlocked. Play it now.")
-            else:
-                b.set_label(f"Unlock {mnemonic_safe(title)}, {len(qs)} questions, for {cost} diamonds")
-            b.get_child().set_xalign(0)
+        self.reward_label.set_text(
+            f"You have {self.s['diamonds']} diamonds. You earn {DIAMONDS_PER_DAY} each day of your streak, and 1 "
+            "for each game round where you get at least 6 out of 10 right. Spend them in My House on rooms, "
+            "furniture and more. All the advanced trivia packs are open to play.")
 
     def on_pack(self, key):
-        pack = next(p for p in lamp_data.PACKS if p[0] == key)
+        """Play an advanced trivia pack. They are all open to everyone."""
         trivia = next(g for g in self.games if isinstance(g, Trivia))
-        if key not in self.s["unlocked"]:
-            cost = pack[2]
-            if self.s["diamonds"] < cost:
-                need = cost - self.s["diamonds"]
-                days = -(-need // DIAMONDS_PER_DAY)
-                self.announce(f"You need {need} more diamonds for {pack[1]}. That is about {days} more "
-                              f"day{'s' if days != 1 else ''} of your streak.", sound="wrong", voice=False)
-                return
-            self.s["diamonds"] -= cost
-            self.s["unlocked"].append(key)
-            save_settings(self.s)
-            trivia.refresh_options()
-            self.refresh_today()
-            self.announce(f"Unlocked {pack[1]}! You have {self.s['diamonds']} diamonds left. "
-                          "Find it in Bible Trivia under Questions from.", sound="win", voice=False)
-            return
         trivia.select_pack(key)
         self.nb.set_current_page(P_GAMES)
         self.open_game(trivia)
@@ -2025,7 +2090,7 @@ class Window(Gtk.ApplicationWindow):
         self.select_verse(self.read_i + 1, focus=False)
         if self.s["numbers"]:
             t = f"{self.read_i + 1}. {t}"
-        self.speaker.say(t, done=self.next_verse)
+        self.speaker.say(t, done=self.next_verse, voice=VOICES.get(self.bible.code))
 
     def sr_next(self):
         self.sr_timer = None
@@ -2383,6 +2448,348 @@ class Window(Gtk.ApplicationWindow):
         self.set_title(f"Games - {APP_NAME}")
         self.game_buttons[idx].grab_focus()
 
+    # ---- music ----------------------------------------------------------
+    def build_music(self):
+        outer = Gtk.ScrolledWindow()
+        outer.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(4)
+        outer.add(box)
+        box.pack_start(heading("Music"), False, False, 0)
+        box.pack_start(Gtk.Label(label="Music buttons open YouTube in your web browser, where you can listen. "
+                                       "The music is not part of this app.", xalign=0, wrap=True), False, False, 0)
+
+        box.pack_start(heading("Classic Hymns"), False, False, 4)
+        self.hymn_combo = Gtk.ComboBoxText()
+        for h in lamp_data.HYMNS:
+            self.hymn_combo.append_text(f"{h[0]}, {h[2]}")
+        self.hymn_combo.set_active(0)
+        self.hymn_combo.connect("changed", lambda *_: self.show_hymn())
+        box.pack_start(labelled("_Hymn", self.hymn_combo, False), False, False, 0)
+        self.hymn_label = text_label()
+        name(self.hymn_label, "About this hymn")
+        box.pack_start(self.hymn_label, False, False, 0)
+        row = Gtk.Box(spacing=6)
+        row.pack_start(button("_Listen to this hymn", lambda: self.open_music(
+            lamp_data.HYMNS[self.hymn_combo.get_active()][0] + " hymn")), False, False, 0)
+        row.pack_start(button("Hear its _story", lambda: self.speak_text(self.hymn_label.get_text())), False, False, 0)
+        row.pack_start(button("Read the _Bible passage", lambda: self.go_to(
+            *(parse_ref(lamp_data.HYMNS[self.hymn_combo.get_active()][3]) or (0, 1, 1)))), False, False, 0)
+        box.pack_start(row, False, False, 0)
+
+        box.pack_start(heading("Gospel Music of All Kinds"), False, False, 4)
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, homogeneous=True)
+        for title, desc, query in lamp_data.MUSIC_STYLES:
+            b = Gtk.Button(label=title)
+            name(b, f"{title}. {desc}", desc)
+            b.connect("clicked", lambda _b, q=query: self.open_music(q))
+            grid.add(b)
+        box.pack_start(grid, False, False, 0)
+
+        box.pack_start(heading("Gospel Music in Other Languages"), False, False, 4)
+        self.lang_combo = Gtk.ComboBoxText()
+        for lang, _q in lamp_data.MUSIC_LANGUAGES:
+            self.lang_combo.append_text(lang)
+        self.lang_combo.set_active(0)
+        row = Gtk.Box(spacing=6)
+        row.pack_start(labelled("_Language", self.lang_combo, False), False, False, 0)
+        row.pack_start(button("Open music in this lan_guage", lambda: self.open_music(
+            lamp_data.MUSIC_LANGUAGES[self.lang_combo.get_active()][1])), False, False, 0)
+        box.pack_start(row, False, False, 0)
+        box.pack_start(Gtk.Label(label="Bibles in other languages: in the Read tab, choose Spanish, French, German "
+                                       "or Portuguese under Translation.", xalign=0, wrap=True), False, False, 0)
+        self.show_hymn()
+        return outer
+
+    def show_hymn(self):
+        title, writer, year, passage, about = lamp_data.HYMNS[max(0, self.hymn_combo.get_active())]
+        self.hymn_label.set_text(f"{title}. Written by {writer}, {year}. Bible passage: {passage}. {about}")
+
+    def open_music(self, query):
+        url = "https://www.youtube.com/results?search_query=" + GLib.uri_escape_string(query, None, False)
+        try:
+            Gtk.show_uri_on_window(self, url, Gdk.CURRENT_TIME)
+            self.announce("Opening music in your web browser.", voice=False)
+        except GLib.Error:
+            self.announce("Could not open the web browser.", sound="wrong", voice=False)
+
+    # ---- my house: avatar and shop ----------------------------------------
+    def build_house(self):
+        outer = Gtk.ScrolledWindow()
+        outer.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(4)
+        outer.add(box)
+        box.pack_start(heading("My House"), False, False, 0)
+        self.house_diamonds = text_label()
+        name(self.house_diamonds, "Diamonds")
+        box.pack_start(self.house_diamonds, False, False, 0)
+
+        box.pack_start(heading("My Avatar"), False, False, 4)
+        top = Gtk.Box(spacing=12)
+        self.avatar_area = Gtk.DrawingArea()
+        self.avatar_area.set_size_request(180, 220)
+        self.avatar_area.connect("draw", self.draw_avatar)
+        top.pack_start(self.avatar_area, False, False, 0)
+        opts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        av = self.s["avatar"]
+        self.avatar_name = Gtk.Entry(text=av.get("name", ""))
+        self.avatar_name.connect("changed", lambda w: self.set_avatar("name", w.get_text().strip()[:30]))
+        opts.pack_start(labelled("Avatar _name", self.avatar_name), False, False, 0)
+        letters = {"skin": "_Skin tone", "hair": "Hair st_yle", "haircolor": "Hair _color", "shirt": "S_hirt color",
+                   "extra": "_Extra", "friend": "Co_mpanion"}
+        for key, label, choices in lamp_data.AVATAR_OPTIONS:
+            combo = Gtk.ComboBoxText()
+            for value, words in choices:
+                combo.append(value, words)
+            if not combo.set_active_id(av.get(key, "")):
+                combo.set_active(0)
+            combo.connect("changed", lambda w, k=key: self.set_avatar(k, w.get_active_id()))
+            opts.pack_start(labelled(letters.get(key, label), combo, False), False, False, 0)
+        top.pack_start(opts, True, True, 0)
+        box.pack_start(top, False, False, 0)
+        self.avatar_desc = text_label()
+        name(self.avatar_desc, "Avatar description")
+        box.pack_start(self.avatar_desc, False, False, 0)
+
+        box.pack_start(heading("My House Today"), False, False, 4)
+        self.house_desc = text_label()
+        name(self.house_desc, "House description")
+        box.pack_start(self.house_desc, False, False, 0)
+        row = Gtk.Box(spacing=6)
+        row.pack_start(button("_Listen to my house", lambda: self.speak_text(
+            self.avatar_desc.get_text() + " " + self.house_desc.get_text())), False, False, 0)
+        box.pack_start(row, False, False, 0)
+
+        box.pack_start(heading("Shop"), False, False, 4)
+        box.pack_start(Gtk.Label(label="Unlock a room first, then buy things for it. Each button says the price.",
+                                 xalign=0, wrap=True), False, False, 0)
+        self.shop_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.pack_start(self.shop_box, False, False, 0)
+        self.refresh_house()
+        return outer
+
+    def set_avatar(self, key, value):
+        if value is None:
+            return
+        self.s["avatar"][key] = value
+        save_settings(self.s)
+        self.avatar_desc.set_text(self.avatar_text())
+        name(self.avatar_area, self.avatar_text())
+        self.avatar_area.queue_draw()
+
+    def avatar_text(self):
+        av = self.s["avatar"]
+        words = {}
+        for key, _label, choices in lamp_data.AVATAR_OPTIONS:
+            d = dict(choices)
+            words[key] = d.get(av.get(key), choices[0][1])
+        who = av.get("name") or "Your avatar"
+        hair = "no hair" if av.get("hair") == "bald" else f"{words['haircolor']} {words['hair']}"
+        text = f"{who} has {words['skin']} skin, {hair}, and a {words['shirt']} shirt"
+        if av.get("extra", "none") != "none":
+            text += f", wearing {words['extra']}"
+        if av.get("friend", "none") != "none":
+            text += f", with {words['friend']} as a companion"
+        return text + "."
+
+    def draw_avatar(self, area, cr):
+        av = self.s["avatar"]
+        opt = {k: [c[0] for c in ch] for k, _l, ch in lamp_data.AVATAR_OPTIONS}
+
+        def rgb(hexcol):
+            hexcol = hexcol.lstrip("#")
+            return tuple(int(hexcol[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        skin = rgb(av.get("skin") if av.get("skin") in opt["skin"] else opt["skin"][0])
+        hairc = rgb(av.get("haircolor") if av.get("haircolor") in opt["haircolor"] else opt["haircolor"][0])
+        shirt = rgb(av.get("shirt") if av.get("shirt") in opt["shirt"] else opt["shirt"][0])
+        hair, extra, friend = av.get("hair", "short"), av.get("extra", "none"), av.get("friend", "none")
+        cr.set_source_rgb(0.93, 0.9, 0.98)
+        cr.rectangle(0, 0, 180, 220)
+        cr.fill()
+        # body
+        cr.set_source_rgb(*shirt)
+        cr.move_to(45, 210)
+        cr.curve_to(45, 140, 135, 140, 135, 210)
+        cr.close_path()
+        cr.fill()
+        # hair behind the head
+        cr.set_source_rgb(*hairc)
+        if hair in ("long", "braids"):
+            cr.rectangle(52, 70, 76, 85 if hair == "long" else 70)
+            cr.fill()
+        if hair == "ponytail":
+            cr.arc(128, 78, 14, 0, 6.3)
+            cr.fill()
+        # head and neck
+        cr.set_source_rgb(*skin)
+        cr.rectangle(80, 120, 20, 22)
+        cr.fill()
+        cr.arc(90, 85, 38, 0, 6.3)
+        cr.fill()
+        # hair on top
+        cr.set_source_rgb(*hairc)
+        if hair == "curly":
+            for x in range(58, 125, 13):
+                cr.arc(x, 56, 10, 0, 6.3)
+                cr.fill()
+        elif hair != "bald":
+            cr.arc(90, 80, 39, 3.3, 6.12)
+            cr.fill()
+        if hair == "braids":
+            for x in (50, 130):
+                for y in range(130, 170, 12):
+                    cr.arc(x, y, 6, 0, 6.3)
+                    cr.fill()
+        # face
+        cr.set_source_rgb(0.15, 0.1, 0.1)
+        for x in (76, 104):
+            cr.arc(x, 88, 4, 0, 6.3)
+            cr.fill()
+        cr.set_line_width(3)
+        cr.arc(90, 98, 14, 0.4, 2.7)
+        cr.stroke()
+        # extras
+        if extra in ("glasses", "sunglasses"):
+            cr.set_source_rgb(0.1, 0.1, 0.1)
+            for x in (76, 104):
+                cr.arc(x, 88, 10, 0, 6.3)
+                cr.fill() if extra == "sunglasses" else cr.stroke()
+            cr.move_to(86, 88)
+            cr.line_to(94, 88)
+            cr.stroke()
+        elif extra == "hat":
+            cr.set_source_rgb(0.25, 0.2, 0.55)
+            cr.rectangle(48, 50, 84, 8)
+            cr.rectangle(62, 22, 56, 30)
+            cr.fill()
+        elif extra == "bow":
+            cr.set_source_rgb(0.9, 0.3, 0.55)
+            cr.move_to(110, 50)
+            cr.line_to(130, 40)
+            cr.line_to(130, 60)
+            cr.close_path()
+            cr.move_to(110, 50)
+            cr.line_to(90, 40)
+            cr.line_to(90, 60)
+            cr.close_path()
+            cr.fill()
+        elif extra == "headphones":
+            cr.set_source_rgb(0.2, 0.2, 0.2)
+            cr.set_line_width(6)
+            cr.arc(90, 85, 44, 3.3, 6.12)
+            cr.stroke()
+            for x in (46, 134):
+                cr.rectangle(x - 7, 78, 14, 24)
+                cr.fill()
+        elif extra == "crown":
+            cr.set_source_rgb(0.95, 0.78, 0.2)
+            cr.move_to(62, 52)
+            for x, y in ((62, 26), (76, 40), (90, 22), (104, 40), (118, 26), (118, 52)):
+                cr.line_to(x, y)
+            cr.close_path()
+            cr.fill()
+        # companion
+        if friend != "none":
+            col = {"guidedog": (0.85, 0.65, 0.3), "cat": (0.35, 0.35, 0.35), "lamb": (0.97, 0.97, 0.97),
+                   "dove": (0.97, 0.97, 1.0)}.get(friend, (0.5, 0.5, 0.5))
+            cr.set_source_rgb(*col)
+            if friend == "dove":
+                cr.arc(150, 40, 10, 0, 6.3)
+                cr.arc(162, 36, 6, 0, 6.3)
+                cr.fill()
+            else:
+                cr.arc(150, 195, 16, 0, 6.3)
+                cr.arc(160, 175, 10, 0, 6.3)
+                cr.fill()
+                cr.set_source_rgb(0.2, 0.2, 0.2)
+                cr.set_line_width(1.5)
+                cr.arc(150, 195, 16, 0, 6.3)
+                cr.stroke()
+            if friend == "guidedog":
+                cr.set_source_rgb(0.9, 0.9, 0.9)
+                cr.set_line_width(3)
+                cr.move_to(140, 185)
+                cr.line_to(128, 160)
+                cr.stroke()
+        return False
+
+    def house_text(self):
+        h = self.s["house"]
+        parts = []
+        for key, room, cost, pic, desc in lamp_data.HOUSE_ROOMS:
+            if key not in h["rooms"]:
+                continue
+            things = [it[4] for it in lamp_data.HOUSE_ITEMS[key] if it[0] in h["items"]]
+            parts.append(f"The {room.lower()} has " + (", ".join(things) if things else "nothing in it yet") + ".")
+        locked = [r[1].lower() for r in lamp_data.HOUSE_ROOMS if r[0] not in h["rooms"]]
+        text = "Your house. " + " ".join(parts)
+        if locked:
+            text += " Rooms still to unlock: " + ", ".join(locked) + "."
+        return text
+
+    def refresh_house(self):
+        if not hasattr(self, "shop_box"):
+            return
+        self.house_diamonds.set_text(f"You have {self.s['diamonds']} diamonds to spend.")
+        self.avatar_desc.set_text(self.avatar_text())
+        name(self.avatar_area, self.avatar_text())
+        self.house_desc.set_text(self.house_text())
+        for child in self.shop_box.get_children():
+            self.shop_box.remove(child)
+        h = self.s["house"]
+        for key, room, cost, pic, desc in lamp_data.HOUSE_ROOMS:
+            owned = key in h["rooms"]
+            lab = Gtk.Label(xalign=0)
+            lab.set_markup(f"<b>{GLib.markup_escape_text(pic + ' ' + room)}</b>" +
+                           ("" if owned else f"  (locked, {cost} diamonds)"))
+            self.shop_box.pack_start(lab, False, False, 6)
+            if not owned:
+                b = Gtk.Button(label=f"Unlock the {room.lower()} for {cost} diamonds. {desc}")
+                b.get_child().set_xalign(0)
+                b.get_child().set_line_wrap(True)
+                b.connect("clicked", lambda _b, k=key: self.buy_room(k))
+                self.shop_box.pack_start(b, False, False, 0)
+                continue
+            for ikey, iname, icost, ipic, idesc in lamp_data.HOUSE_ITEMS[key]:
+                have = ikey in h["items"]
+                text = f"{ipic} {iname}: in your house" if have else f"{ipic} Buy {iname} for {icost} diamonds"
+                b = Gtk.Button(label=text)
+                b.get_child().set_xalign(0)
+                b.set_sensitive(not have)
+                name(b, f"{iname}, in your house" if have else f"Buy {iname} for {icost} diamonds, {idesc}")
+                b.connect("clicked", lambda _b, k=ikey, c=icost, n=iname: self.buy_item(k, c, n))
+                self.shop_box.pack_start(b, False, False, 0)
+        self.shop_box.show_all()
+
+    def spend(self, cost, what):
+        if self.s["diamonds"] < cost:
+            need = cost - self.s["diamonds"]
+            self.announce(f"You need {need} more diamond{'s' if need != 1 else ''} for {what}. Keep your streak "
+                          "going and play games to earn more.", sound="wrong", voice=False)
+            return False
+        self.s["diamonds"] -= cost
+        return True
+
+    def buy_room(self, key):
+        room = next(r for r in lamp_data.HOUSE_ROOMS if r[0] == key)
+        if not self.spend(room[2], f"the {room[1].lower()}"):
+            return
+        self.s["house"]["rooms"].append(key)
+        save_settings(self.s)
+        self.refresh_house()
+        self.announce(f"You unlocked the {room[1].lower()}! You have {self.s['diamonds']} diamonds left. "
+                      "Its items are now in the shop.", sound="win", voice=False)
+
+    def buy_item(self, key, cost, item_name):
+        if key in self.s["house"]["items"] or not self.spend(cost, item_name):
+            return
+        self.s["house"]["items"].append(key)
+        save_settings(self.s)
+        self.refresh_house()
+        self.announce(f"You bought the {item_name.lower()}! You have {self.s['diamonds']} diamonds left.",
+                      sound="bookmark", voice=False)
+
     # ---- kids corner ----------------------------------------------------
     def build_kids(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -2471,8 +2878,37 @@ class Window(Gtk.ApplicationWindow):
 
     # ---- settings -------------------------------------------------------
     def build_settings(self):
+        outer = Gtk.ScrolledWindow()
+        outer.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(4)
+        outer.add(box)
         box.pack_start(heading("Settings"), False, False, 0)
+
+        box.pack_start(heading("People and progress"), False, False, 4)
+        box.pack_start(Gtk.Label(label="Progress saves by itself all the time. Each person can have their own "
+                                       "progress: streak, diamonds, house, avatar, bookmarks and scores.",
+                                 xalign=0, wrap=True), False, False, 0)
+        self.profile_combo = Gtk.ComboBoxText()
+        for p in list_profiles():
+            self.profile_combo.append(p, p)
+        self.profile_combo.set_active_id(self.s["_profile"])
+        prow = Gtk.Box(spacing=6)
+        prow.pack_start(labelled("_Person using Lamp Bible", self.profile_combo, False), False, False, 0)
+        prow.pack_start(button("S_witch to this person", lambda: self.switch_profile(
+            self.profile_combo.get_active_id())), False, False, 0)
+        box.pack_start(prow, False, False, 0)
+        self.new_profile = Gtk.Entry()
+        prow2 = Gtk.Box(spacing=6)
+        prow2.pack_start(labelled("New person's _name", self.new_profile), True, True, 0)
+        prow2.pack_start(button("A_dd person", self.add_profile), False, False, 0)
+        box.pack_start(prow2, False, False, 0)
+        prow3 = Gtk.Box(spacing=6)
+        prow3.pack_start(button("Save a _backup of my progress", self.backup_progress,
+                                "Saves a file you can keep, or open in Lamp Bible on your phone"), False, False, 0)
+        prow3.pack_start(button("_Restore progress from a backup", self.restore_progress), False, False, 0)
+        box.pack_start(prow3, False, False, 0)
+        box.pack_start(heading("Reading and sound"), False, False, 4)
 
         def check(label, key, after=None):
             c = Gtk.CheckButton(label=label, use_underline=True)
@@ -2545,7 +2981,72 @@ class Window(Gtk.ApplicationWindow):
         if not self.speaker.exe:
             box.pack_start(Gtk.Label(label="Note: espeak-ng was not found, so reading aloud is off.",
                                      xalign=0), False, False, 0)
-        return box
+        return outer
+
+    def switch_profile(self, profile):
+        if not profile or profile == self.s["_profile"]:
+            return
+        self.stop_reading()
+        save_settings(self.s)
+        set_current_profile(profile)
+        app = self.get_application()
+        new = Window(app)
+        new.present()
+        self.destroy()
+        new.announce(f"Switched to {profile}. " + new.streak_text(), sound="start", voice=False)
+
+    def add_profile(self):
+        profile = re.sub(r"[^A-Za-z0-9 _-]", "", self.new_profile.get_text()).strip()[:30]
+        if not profile:
+            self.announce("Type a name for the new person first. Letters and numbers only.", sound="wrong", voice=False)
+            return
+        if profile in list_profiles() and os.path.exists(profile_file(profile)):
+            self.announce(f"{profile} is already here. Choose them and press Switch.", sound="wrong", voice=False)
+            return
+        fresh = load_settings(profile)
+        save_settings(fresh)
+        self.switch_profile(profile)
+
+    def backup_progress(self):
+        d = Gtk.FileChooserDialog(title="Save a backup", transient_for=self, action=Gtk.FileChooserAction.SAVE)
+        d.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Save", Gtk.ResponseType.ACCEPT)
+        d.set_do_overwrite_confirmation(True)
+        docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or os.path.expanduser("~")
+        d.set_current_folder(docs)
+        d.set_current_name(f"Lamp Bible backup, {self.s['_profile']}, {datetime.date.today().isoformat()}.json")
+        if d.run() == Gtk.ResponseType.ACCEPT:
+            path = d.get_filename()
+            try:
+                with open(path, "w") as f:
+                    json.dump(export_progress(self.s), f, indent=1)
+                self.announce(f"Backup saved as {os.path.basename(path)}.", sound="done", voice=False)
+            except OSError as e:
+                self.announce(f"Could not save the backup: {e.strerror}.", sound="wrong", voice=False)
+        d.destroy()
+
+    def restore_progress(self):
+        d = Gtk.FileChooserDialog(title="Restore from a backup", transient_for=self, action=Gtk.FileChooserAction.OPEN)
+        d.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Open", Gtk.ResponseType.ACCEPT)
+        f = Gtk.FileFilter()
+        f.set_name("Lamp Bible backups")
+        f.add_pattern("*.json")
+        d.add_filter(f)
+        ok = False
+        if d.run() == Gtk.ResponseType.ACCEPT:
+            try:
+                with open(d.get_filename()) as fh:
+                    ok = import_progress(self.s, json.load(fh))
+            except (OSError, ValueError):
+                ok = False
+            if ok:
+                save_settings(self.s)
+                self.refresh_today()
+                self.refresh_house()
+                self.refresh_saved()
+                self.announce("Progress restored from the backup.", sound="win", voice=False)
+            else:
+                self.announce("That file is not a Lamp Bible backup.", sound="wrong", voice=False)
+        d.destroy()
 
     def apply_look(self):
         css = ".question { font-size: 125%; font-weight: bold; }\n"
@@ -2568,7 +3069,9 @@ class Window(Gtk.ApplicationWindow):
         d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO,
                               buttons=Gtk.ButtonsType.CLOSE, text=f"{APP_NAME} keys")
         d.format_secondary_text(
-            "Control+1 to 8: Today, Read, Search, Dictionary, Saved Verses, Games, Kids, Settings.\n"
+            "Control+1 to 9 and 0: Today, Read, Search, Dictionary, Saved Verses, Games, Kids, Music, "
+            "My House, Settings.\n"
+            "Control+Page Down and Control+Page Up: next and previous tab.\n"
             "Control+K: look up a word in the Bible dictionary.\n"
             "Control+L: go to a verse, like John 3:16.\n"
             "Control+F: search.\n"
@@ -2591,6 +3094,10 @@ class Window(Gtk.ApplicationWindow):
             self.refresh_today()
         if num == P_SAVED:
             self.refresh_saved()
+        if num == P_HOUSE:
+            self.refresh_house()
+        if getattr(self, "pages_ready", False):
+            self.announce(f"{TAB_TITLES[num]} tab, {num + 1} of {len(TAB_TITLES)}.", atk=True, voice=False)
         self.set_title(f"{ref_text(self.cur_b, self.cur_c)} - {APP_NAME}" if num == P_READ
                        else f"{TAB_TITLES[num]} - {APP_NAME}")
 
@@ -2599,8 +3106,8 @@ class Window(Gtk.ApplicationWindow):
         alt = ev.state & Gdk.ModifierType.MOD1_MASK
         k = ev.keyval
         page = self.nb.get_current_page()
-        if ctrl and Gdk.KEY_1 <= k <= Gdk.KEY_8:
-            self.nb.set_current_page(k - Gdk.KEY_1)
+        if ctrl and Gdk.KEY_0 <= k <= Gdk.KEY_9:
+            self.nb.set_current_page((k - Gdk.KEY_1) % 10)
             GLib.idle_add(self.focus_page)
             return True
         if ctrl and k in (Gdk.KEY_l, Gdk.KEY_L):
@@ -2668,6 +3175,8 @@ class Window(Gtk.ApplicationWindow):
             self.search_entry.grab_focus()
         elif page == P_DICT:
             self.dict_entry.grab_focus()
+        elif page == P_MUSIC:
+            self.hymn_combo.grab_focus()
         elif page == P_KIDS:
             row = self.kids_list.get_selected_row()
             (row or self.kids_list).grab_focus()

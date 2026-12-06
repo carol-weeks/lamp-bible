@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lamp Bible</title>
+<meta name="description" content="The whole Bible, devotionals, a Bible dictionary and Bible games for blind and sighted people">
+<meta name="theme-color" content="#5b3a8c">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Lamp Bible</h1>
+  <!-- The latest message. Screen readers announce it when it changes. -->
+  <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Loading the Bible…</p>
+</header>
+
+<nav aria-label="Sections">
+  <p class="sr-only" id="tabhelp">Swipe or use the arrow keys to move between tabs.</p>
+  <div id="tabs" class="tabs" role="tablist" aria-label="Lamp Bible sections" aria-describedby="tabhelp">
+    <button type="button" role="tab" id="tabbtn-today" data-tab="today" aria-controls="tab-today" aria-selected="false" tabindex="-1">Today</button>
+    <button type="button" role="tab" id="tabbtn-read" data-tab="read" aria-controls="tab-read" aria-selected="false" tabindex="-1">Read</button>
+    <button type="button" role="tab" id="tabbtn-search" data-tab="search" aria-controls="tab-search" aria-selected="false" tabindex="-1">Search</button>
+    <button type="button" role="tab" id="tabbtn-dict" data-tab="dict" aria-controls="tab-dict" aria-selected="false" tabindex="-1">Dictionary</button>
+    <button type="button" role="tab" id="tabbtn-saved" data-tab="saved" aria-controls="tab-saved" aria-selected="false" tabindex="-1">Saved</button>
+    <button type="button" role="tab" id="tabbtn-games" data-tab="games" aria-controls="tab-games" aria-selected="false" tabindex="-1">Games</button>
+    <button type="button" role="tab" id="tabbtn-kids" data-tab="kids" aria-controls="tab-kids" aria-selected="false" tabindex="-1">Kids</button>
+    <button type="button" role="tab" id="tabbtn-music" data-tab="music" aria-controls="tab-music" aria-selected="false" tabindex="-1">Music</button>
+    <button type="button" role="tab" id="tabbtn-house" data-tab="house" aria-controls="tab-house" aria-selected="false" tabindex="-1">My House</button>
+    <button type="button" role="tab" id="tabbtn-settings" data-tab="settings" aria-controls="tab-settings" aria-selected="false" tabindex="-1">Settings</button>
+  </div>
+</nav>
+
+<main id="main">
+  <section id="tab-today" class="tab" role="tabpanel" aria-labelledby="tabbtn-today" hidden></section>
+  <section id="tab-read" class="tab" role="tabpanel" aria-labelledby="tabbtn-read" hidden></section>
+  <section id="tab-search" class="tab" role="tabpanel" aria-labelledby="tabbtn-search" hidden></section>
+  <section id="tab-dict" class="tab" role="tabpanel" aria-labelledby="tabbtn-dict" hidden></section>
+  <section id="tab-saved" class="tab" role="tabpanel" aria-labelledby="tabbtn-saved" hidden></section>
+  <section id="tab-games" class="tab" role="tabpanel" aria-labelledby="tabbtn-games" hidden></section>
+  <section id="tab-kids" class="tab" role="tabpanel" aria-labelledby="tabbtn-kids" hidden></section>
+  <section id="tab-music" class="tab" role="tabpanel" aria-labelledby="tabbtn-music" hidden></section>
+  <section id="tab-house" class="tab" role="tabpanel" aria-labelledby="tabbtn-house" hidden></section>
+  <section id="tab-settings" class="tab" role="tabpanel" aria-labelledby="tabbtn-settings" hidden></section>
+</main>
+
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

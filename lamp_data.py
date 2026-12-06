@@ -888,3 +888,183 @@ KIDS_CHECK = {
         ("Which of these is a way to show love?", "Sharing and helping", ["Shouting", "Grabbing toys", "Teasing"]),
     ],
 }
+
+# ---------------------------------------------------------------------------
+# My House: rooms and things to buy with diamonds. (key, name, cost, picture, description)
+# The living room is free. Other rooms must be unlocked before buying their items.
+# ---------------------------------------------------------------------------
+HOUSE_ROOMS = [
+    ("living", "Living room", 0, "🛋️", "A cozy room to rest and read together."),
+    ("kitchen", "Kitchen", 8, "🍳", "A warm kitchen for sharing meals."),
+    ("bedroom", "Bedroom", 8, "🛏️", "A quiet room for sleep and bedtime prayers."),
+    ("garden", "Garden", 12, "🌳", "A green garden full of life."),
+    ("music", "Music room", 16, "🎵", "A room for singing praises."),
+]
+HOUSE_ITEMS = {
+    "living": [
+        ("sofa", "Comfy sofa", 4, "🛋️", "a soft blue sofa with big cushions"),
+        ("rug", "Woven rug", 2, "🧶", "a warm woven rug"),
+        ("bookshelf", "Bookshelf", 4, "📚", "a tall bookshelf full of books"),
+        ("lamp", "Reading lamp", 3, "💡", "a bright reading lamp"),
+        ("biblestand", "Family Bible stand", 5, "📖", "a wooden stand holding a big family Bible"),
+        ("fireplace", "Fireplace", 8, "🔥", "a crackling fireplace"),
+        ("clock", "Chiming clock", 3, "🕰️", "a clock that chimes on the hour"),
+    ],
+    "kitchen": [
+        ("table", "Kitchen table", 4, "🍽️", "a big table with room for everyone"),
+        ("oven", "Bread oven", 6, "🍞", "an oven that smells of fresh bread"),
+        ("fruit", "Fruit bowl", 2, "🍎", "a bowl of apples, grapes and figs"),
+        ("kettle", "Tea kettle", 2, "🫖", "a whistling tea kettle"),
+        ("honey", "Honey jar", 2, "🍯", "a jar of golden honey"),
+    ],
+    "bedroom": [
+        ("bed", "Snug bed", 5, "🛏️", "a snug bed"),
+        ("quilt", "Patchwork quilt", 3, "🧵", "a colorful patchwork quilt"),
+        ("nightlight", "Star night light", 2, "⭐", "a night light that glows like stars"),
+        ("toychest", "Toy chest", 4, "🧸", "a toy chest with a teddy bear"),
+        ("window", "Window seat", 4, "🪟", "a window seat with soft pillows"),
+    ],
+    "garden": [
+        ("figtree", "Fig tree", 6, "🌳", "a shady fig tree"),
+        ("veggies", "Vegetable patch", 4, "🥕", "a vegetable patch with carrots and beans"),
+        ("bench", "Garden bench", 3, "🪑", "a wooden bench to sit and pray"),
+        ("birdhouse", "Birdhouse", 3, "🐦", "a birdhouse with singing birds"),
+        ("fountain", "Fountain", 8, "⛲", "a splashing fountain"),
+        ("sheep", "Little lamb", 10, "🐑", "a friendly little lamb"),
+    ],
+    "music": [
+        ("piano", "Piano", 10, "🎹", "a shiny piano"),
+        ("harp", "Harp", 8, "🎶", "a harp like King David played"),
+        ("guitar", "Guitar", 6, "🎸", "a guitar for worship songs"),
+        ("drum", "Drum", 4, "🥁", "a drum for keeping the beat"),
+        ("hymnal", "Song books", 2, "📘", "a stack of song books"),
+    ],
+}
+
+# Avatar choices: (setting key, label, options as (value, words a screen reader says))
+AVATAR_OPTIONS = [
+    ("skin", "Skin tone", [("#f6d7c3", "light"), ("#e8b896", "light tan"), ("#c68e68", "medium"),
+                           ("#a0694a", "medium brown"), ("#7a4a2e", "brown"), ("#4f3020", "deep brown")]),
+    ("hair", "Hair style", [("short", "short hair"), ("long", "long hair"), ("curly", "curly hair"),
+                            ("braids", "braids"), ("ponytail", "a ponytail"), ("bald", "no hair")]),
+    ("haircolor", "Hair color", [("#1d1a17", "black"), ("#5a3a22", "brown"), ("#c99a4a", "blond"),
+                                 ("#a3471f", "red"), ("#9a9a9a", "gray"), ("#f2f2f2", "white")]),
+    ("shirt", "Shirt color", [("#3a6fd8", "blue"), ("#d83a3a", "red"), ("#3aa857", "green"),
+                              ("#8a4fd8", "purple"), ("#f2b233", "yellow"), ("#f27bb0", "pink")]),
+    ("extra", "Extra", [("none", "nothing extra"), ("glasses", "glasses"), ("sunglasses", "sunglasses"),
+                        ("hat", "a hat"), ("bow", "a hair bow"), ("headphones", "headphones"), ("crown", "a crown")]),
+    ("friend", "Companion", [("none", "no companion"), ("guidedog", "a guide dog"), ("cat", "a cat"),
+                             ("lamb", "a lamb"), ("dove", "a dove")]),
+]
+
+# ---------------------------------------------------------------------------
+# Music: classic hymns (background written for Lamp Bible; songs open on YouTube),
+# gospel music styles, and gospel music in other languages.
+# (title, writer, year, Bible passage, background)
+# ---------------------------------------------------------------------------
+HYMNS = [
+    ("Amazing Grace", "John Newton", "1779", "Ephesians 2:8",
+     "John Newton was once the captain of a slave ship. After he turned to God he became a minister in Olney, "
+     "England, and spoke out against the slave trade. This hymn tells his own story of being lost and found."),
+    ("Blessed Assurance", "Fanny Crosby", "1873", "Hebrews 10:22",
+     "Fanny Crosby was blind from when she was a baby, and she wrote thousands of hymns. Her friend Phoebe Knapp "
+     "played her a new tune, and Fanny wrote these words to go with it."),
+    ("It Is Well with My Soul", "Horatio Spafford", "1873", "Philippians 4:7",
+     "Horatio Spafford wrote this after his four daughters died when their ship sank crossing the Atlantic. "
+     "Even in great sorrow, he wrote of the peace God gives. Philip Bliss wrote the tune."),
+    ("Holy, Holy, Holy", "Reginald Heber", "1826", "Revelation 4:8",
+     "Reginald Heber, an English minister, wrote this hymn of praise to the Trinity. It echoes the song of "
+     "heaven in Revelation chapter 4."),
+    ("Praise God, from Whom All Blessings Flow (the Doxology)", "Thomas Ken", "1674", "Psalm 150:6",
+     "Thomas Ken wrote these lines to end the morning and evening hymns he made for students at Winchester "
+     "College in England. Churches around the world still sing them."),
+    ("Rock of Ages", "Augustus Toplady", "1776", "1 Corinthians 10:4",
+     "Augustus Toplady was an English minister. The hymn pictures Christ as a rock with a safe place to hide, "
+     "like Moses in the cleft of the rock."),
+    ("What a Friend We Have in Jesus", "Joseph Scriven", "1855", "Philippians 4:6",
+     "Joseph Scriven moved from Ireland to Canada and wrote this as a poem to comfort his mother. It reminds us "
+     "to carry everything to God in prayer."),
+    ("Jesus Loves Me", "Anna Bartlett Warner", "1860", "Luke 18:16",
+     "Anna Warner wrote these words as part of a novel. William Bradbury added a tune, and it became one of the "
+     "best loved children's hymns in the world."),
+    ("A Mighty Fortress Is Our God", "Martin Luther", "about 1529", "Psalm 46:1",
+     "Martin Luther, the German reformer, based this hymn on Psalm 46. Frederick Hedge's English words from 1853 "
+     "are the ones many people sing."),
+    ("Come, Thou Fount of Every Blessing", "Robert Robinson", "1758", "1 Samuel 7:12",
+     "Robert Robinson wrote this when he was only 22. It speaks of raising an Ebenezer, a stone of help, as "
+     "Samuel did."),
+    ("Joyful, Joyful, We Adore Thee", "Henry van Dyke", "1907", "Psalm 100:1",
+     "Henry van Dyke wrote these words to fit the famous Ode to Joy melody from Beethoven's Ninth Symphony."),
+    ("Be Thou My Vision", "Ancient Irish poem", "English 1905 and 1912", "Psalm 16:8",
+     "This comes from a very old Irish prayer. Mary Byrne translated it in 1905 and Eleanor Hull made it into "
+     "verse in 1912. It is sung to an Irish folk tune called Slane."),
+    ("Nearer, My God, to Thee", "Sarah Flower Adams", "1841", "Genesis 28:12",
+     "Sarah Flower Adams based this hymn on Jacob's dream of a stairway reaching to heaven."),
+    ("Abide with Me", "Henry Francis Lyte", "1847", "Luke 24:29",
+     "Henry Lyte wrote this near the end of his life, when he was very ill. The words come from the two "
+     "disciples asking Jesus to stay with them at evening."),
+    ("Just As I Am", "Charlotte Elliott", "1835", "John 6:37",
+     "Charlotte Elliott was often ill and felt she could do little for God. She wrote this hymn about coming to "
+     "Jesus exactly as we are."),
+    ("Crown Him with Many Crowns", "Matthew Bridges", "1851", "Revelation 19:12",
+     "Matthew Bridges wrote this hymn of praise from Revelation, where Christ wears many crowns."),
+    ("All Hail the Power of Jesus' Name", "Edward Perronet", "1779", "Philippians 2:9",
+     "Edward Perronet worked with John and Charles Wesley. This hymn calls all creation to crown Jesus Lord of all."),
+    ("O for a Thousand Tongues to Sing", "Charles Wesley", "1739", "Psalm 35:28",
+     "Charles Wesley wrote over six thousand hymns. He wrote this one to celebrate the first anniversary of his "
+     "own coming to faith."),
+    ("Fairest Lord Jesus", "German hymn", "1677, English 1850", "Psalm 45:2",
+     "This hymn first appeared in a German hymn book in 1677. It praises Jesus as more beautiful than all of "
+     "nature."),
+    ("Softly and Tenderly Jesus Is Calling", "Will L. Thompson", "1880", "Matthew 11:28",
+     "Will Thompson, a songwriter from Ohio, wrote this gentle invitation to come home to Jesus."),
+    ("I Need Thee Every Hour", "Annie S. Hawks", "1872", "John 15:5",
+     "Annie Hawks was a homemaker in Brooklyn. She wrote these words during an ordinary busy morning, and her "
+     "pastor Robert Lowry wrote the tune."),
+    ("Joy to the World", "Isaac Watts", "1719", "Psalm 98:4",
+     "Isaac Watts, called the father of English hymns, based this on Psalm 98. Today it is sung at Christmas."),
+    ("Silent Night", "Joseph Mohr, music by Franz Gruber", "1818", "Luke 2:7",
+     "This carol was first sung on Christmas Eve 1818 in a small church in Austria, played on a guitar."),
+    ("Swing Low, Sweet Chariot", "African American spiritual", "1800s", "2 Kings 2:11",
+     "This spiritual was sung by enslaved people in America. It remembers Elijah being carried to heaven, and "
+     "it carried a hope of freedom."),
+    ("Were You There", "African American spiritual", "1800s", "John 19:17",
+     "This spiritual asks the listener to stand at the cross and the tomb, and to feel what happened there."),
+    ("Go Tell It on the Mountain", "African American spiritual", "1800s", "Luke 2:17",
+     "A joyful Christmas spiritual about spreading the news that Jesus is born."),
+]
+
+# Gospel music styles: (name, description, YouTube search words)
+MUSIC_STYLES = [
+    ("Traditional gospel", "Soulful church music with big voices and organ.", "traditional black gospel music"),
+    ("Gospel choirs", "Mass choirs singing praise.", "gospel choir"),
+    ("Southern gospel", "Quartets and close harmony from the American South.", "southern gospel music"),
+    ("Spirituals", "Songs of faith and hope from African American history.", "african american spirituals"),
+    ("Classic hymns", "Church hymns sung by choirs and congregations.", "classic hymns"),
+    ("Instrumental hymns", "Hymn tunes on piano, organ or guitar, with no words.", "instrumental hymns piano"),
+    ("A cappella hymns", "Hymns sung by voices alone.", "a cappella hymns"),
+    ("Praise and worship", "Modern worship songs for church and home.", "praise and worship songs"),
+    ("Contemporary Christian", "Christian pop and rock.", "contemporary christian music"),
+    ("Bluegrass gospel", "Banjos, fiddles and mountain harmony.", "bluegrass gospel"),
+    ("Country gospel", "Gospel songs with a country sound.", "country gospel"),
+    ("Christian hip hop", "Faith-filled rap and hip hop.", "christian hip hop"),
+    ("Reggae gospel", "Gospel with a Caribbean beat.", "reggae gospel"),
+    ("African gospel", "Joyful gospel from across Africa.", "african gospel music"),
+    ("Kids worship songs", "Fun songs about God for children.", "kids worship songs"),
+    ("Christmas carols", "Carols about the birth of Jesus.", "christmas carols"),
+]
+
+# Gospel music in other languages: (language, YouTube search words)
+MUSIC_LANGUAGES = [
+    ("English", "gospel music"), ("Spanish, Español", "música cristiana"),
+    ("Portuguese, Português", "louvor gospel"), ("French, Français", "chants chrétiens louange"),
+    ("German, Deutsch", "christliche Lobpreislieder"), ("Italian, Italiano", "canti cristiani"),
+    ("Swahili, Kiswahili", "nyimbo za injili"), ("Yoruba", "yoruba gospel songs"),
+    ("Igbo", "igbo gospel songs"), ("Zulu, isiZulu", "zulu gospel songs"), ("Amharic", "amharic mezmur"),
+    ("Haitian Creole, Kreyòl", "mizik kretyen kreyol"), ("Tagalog", "tagalog worship songs"),
+    ("Korean, 한국어", "찬양"), ("Chinese, 中文", "中文敬拜詩歌"), ("Japanese, 日本語", "賛美歌"),
+    ("Hindi, हिन्दी", "hindi christian songs"), ("Arabic, العربية", "ترانيم مسيحية"),
+    ("Russian, Русский", "христианские песни"), ("Ukrainian, Українська", "християнські пісні"),
+    ("Polish, Polski", "pieśni chrześcijańskie"), ("Dutch, Nederlands", "christelijke liederen"),
+    ("Hawaiian", "hawaiian hymns"), ("American Sign Language", "ASL worship songs"),
+]

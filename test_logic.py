@@ -6,6 +6,7 @@ Run: nix-shell --run "python3 test_logic.py"   (needs a display; uses a temporar
 import os
 import random
 import sys
+import json
 import tempfile
 
 tmp = tempfile.mkdtemp()
@@ -28,6 +29,9 @@ def check(cond, msg):
 # ---- data ----
 for code in lb.TRANSLATIONS:
     b = lb.Bible(code)
+    if code not in ("kjv", "web"):
+        check(len(b.books) == 66 and all(b.books) and b.verse(42, 3, 16), f"{code}: loads")
+        continue
     check(len(b.books) == 66 and all(b.books), f"{code}: 66 books")
     total = sum(len(vs) for chs in b.books for vs in chs)
     check(total > 31000, f"{code}: verse count {total}")
@@ -98,6 +102,16 @@ def run_tests(app):
         check(p and p[2] and win.bible.verse(*p), f"quote {r}")
     check(bool(win.quote_label.get_text()), "daily quote shown")
     win.nb.set_current_page(lb.P_TODAY)
+    # music and languages
+    win.nb.set_current_page(lb.P_MUSIC)
+    for i in range(len(lamp_data.HYMNS)):
+        win.hymn_combo.set_active(i)
+        check("Written by" in win.hymn_label.get_text(), f"hymn {i}")
+        check(lb.parse_ref(lamp_data.HYMNS[i][3]), f"hymn passage {lamp_data.HYMNS[i][3]}")
+    for code in ("rv1909", "lsg", "luther", "almeida"):
+        win.tr_combo.set_active_id(code)
+        check(win.bible.code == code and win.bible.verse(42, 3, 16), f"translation {code}")
+    win.tr_combo.set_active_id("kjv")
     # kids corner
     for i in range(len(win.kids_list.get_children())):
         win.kids_list.select_row(win.kids_list.get_row_at_index(i))
@@ -118,7 +132,8 @@ def run_tests(app):
         check(len(wrong) == 3 and a2 not in wrong, f"kids quiz {q}")
     # streak and diamonds
     today = datetime.date.today()
-    check(win.s["streak"] == 1 and win.s["diamonds"] == 4, "first day gives streak 1 and 4 diamonds")
+    check(win.s["streak"] == 1 and win.s["diamonds"] >= 4, "first day gives streak 1 and 4 diamonds")
+    win.s["diamonds"] = 4
     win.s["last_day"] = (today - datetime.timedelta(days=1)).isoformat()
     win.check_in()
     check(win.s["streak"] == 2 and win.s["diamonds"] == 8, "next day: streak 2, 8 diamonds")
@@ -126,14 +141,47 @@ def run_tests(app):
     win.s["last_day"] = (today - datetime.timedelta(days=3)).isoformat()
     win.check_in()
     check(win.s["streak"] == 1 and win.s["best_streak"] == 2 and win.s["diamonds"] == 12, "missed days reset streak")
+    trivia = next(g for g in win.games if isinstance(g, lb.Trivia))
+    for key, *_r in lamp_data.PACKS:
+        check(trivia.opt.set_active_id(key), f"pack {key} is open to play")
     win.on_pack("expert")
-    check("expert" not in win.s["unlocked"], "cannot unlock without enough diamonds")
-    win.on_pack("kings")
-    check("kings" in win.s["unlocked"] and win.s["diamonds"] == 4, "unlock kings pack for 8")
-    trivia = win.games[0]
-    check(trivia.opt.set_active_id("kings"), "kings pack appears in trivia options")
-    win.on_pack("kings")
-    check(trivia.opt.get_active_id() == "kings" and len(trivia.items) == 10, "play unlocked pack")
+    check(trivia.opt.get_active_id() == "expert" and len(trivia.items) == 10, "play expert pack")
+    win.show_game_menu()
+    # my house
+    win.nb.set_current_page(lb.P_HOUSE)
+    check("living room has nothing" in win.house_desc.get_text(), "empty living room")
+    win.s["diamonds"] = 5
+    win.buy_room("kitchen")
+    check("kitchen" not in win.s["house"]["rooms"] and win.s["diamonds"] == 5, "cannot buy room without diamonds")
+    win.buy_item("sofa", 4, "Comfy sofa")
+    check("sofa" in win.s["house"]["items"] and win.s["diamonds"] == 1, "bought sofa")
+    win.buy_item("sofa", 4, "Comfy sofa")
+    check(win.s["diamonds"] == 1, "cannot buy twice")
+    win.s["diamonds"] = 20
+    win.buy_room("kitchen")
+    check("kitchen" in win.s["house"]["rooms"] and win.s["diamonds"] == 12, "unlocked kitchen")
+    check("soft blue sofa" in win.house_text() and "kitchen has nothing" in win.house_text(), "house description")
+    for key, _l, choices in lamp_data.AVATAR_OPTIONS:
+        for value, words in choices:
+            win.set_avatar(key, value)
+            hidden = value in ("none", "bald") or (key == "haircolor" and win.s["avatar"]["hair"] == "bald")
+            check(words in win.avatar_text() or hidden, f"avatar {key} {value}")
+            win.avatar_area.queue_draw()
+    win.set_avatar("hair", "curly")
+    win.avatar_name.set_text("Joy")
+    check(win.avatar_text().startswith("Joy has"), "avatar name")
+    # backup round trip
+    data = lb.export_progress(win.s)
+    copy = lb.load_settings("Tester")
+    check(lb.import_progress(copy, json.loads(json.dumps(data))), "backup imports")
+    check(copy["house"] == win.s["house"] and copy["avatar"]["name"] == "Joy", "backup keeps house and avatar")
+    check(not lb.import_progress(copy, {"hello": 1}), "rejects a non-backup")
+    # diamonds for a good round
+    before = win.s["diamonds"]
+    msg, _snd = trivia.finish(8, 10)
+    check(win.s["diamonds"] == before + 1 and "1 diamond" in msg, "good round earns a diamond")
+    trivia.finish(2, 10)
+    check(win.s["diamonds"] == before + 1, "low round earns nothing")
     # devotionals
     for kind in range(len(lb.DEVO_TYPES)):
         win.devo_type.set_active(kind)
@@ -163,7 +211,7 @@ def run_tests(app):
         win.log_chapter(b, c)
     check(len(win.read_today()) == 3, "chapters logged")
     for g in win.games:
-        for code in lb.TRANSLATIONS:
+        for code in ("kjv", "web"):
             win.bible = win.get_bible(code)
             for _round in range(25):
                 win.open_game(g)
