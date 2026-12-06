@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lamp Bible
+GenericName=Bible Reader and Games
+Comment=Read and listen to the whole Bible, devotionals, a Bible dictionary, kids stories and Bible games. Works with screen readers.
+Exec=/home/carol/Projects/lamp-bible/result/bin/lamp-bible
+Icon=accessories-dictionary
+Terminal=false
+Categories=Education;Game;Accessibility;GTK;
+Keywords=bible;scripture;kjv;devotional;trivia;games;kids;blind;accessible;
