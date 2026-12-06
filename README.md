@@ -62,3 +62,8 @@ After changing `lamp_data.py`, run `python3 mobile/tools/export_data.py` to upda
 
 Time For Gold Bible App's code and its own writing are licensed under the GNU Affero General Public License,
 version 3 or later (AGPL-3.0). See LICENSE. The Bible texts and dictionary are in the public domain.
+
+## Voices
+
+The desktop app can speak with any English voice in Speech Dispatcher (such as OpenEVV and RHVoice) or
+with classic eSpeak. Choose one in the "Voice for all my apps" list. Your choice works in all the apps.

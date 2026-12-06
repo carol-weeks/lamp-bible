@@ -2,7 +2,7 @@
 
 pkgs.python3Packages.buildPythonApplication {
   pname = "lamp-bible";
-  version = "1.2.0";
+  version = "1.3.0";
   format = "other";
   src = ./.;
 
@@ -18,6 +18,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   dontWrapGApps = true;
   installPhase = ''
+    install -Dm644 app_voices.py $out/${pkgs.python3.sitePackages}/app_voices.py
     install -Dm755 lamp_bible.py $out/bin/lamp-bible
     install -Dm644 lamp_data.py $out/share/lamp-bible/lamp_data.py
     install -Dm644 -t $out/share/lamp-bible/data data/*.gz

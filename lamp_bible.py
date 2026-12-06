@@ -25,6 +25,8 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
+import app_voices  # noqa: E402
+
 try:
     gi.require_version("Atk", "1.0")
     from gi.repository import Atk  # noqa: E402
@@ -223,7 +225,7 @@ class Dictionary:
 # Speech and sound
 # --------------------------------------------------------------------------
 class Speaker:
-    """espeak-ng voice. Messages queue; each may have a callback for when it finishes."""
+    """The voice chosen in app_voices. Messages queue; each may have a callback for when it finishes."""
 
     def __init__(self):
         self.exe = shutil.which("espeak-ng") or shutil.which("espeak")
@@ -254,8 +256,7 @@ class Speaker:
         if self.proc is None and self.queue:
             text, self.cb, voice = self.queue.pop(0)
             try:
-                self.proc = subprocess.Popen([self.exe, "-s", str(self.rate), "-v", voice, "--", text],
-                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.proc = app_voices.start(text, self.rate, voice)
             except OSError:
                 self.proc, self.cb = None, None
         if self.proc is not None or self.queue:
@@ -496,7 +497,8 @@ def name(widget, text, desc=None):
         acc.set_name(text)
         if desc:
             acc.set_description(desc)
-    if desc:
+    # Pop-up tips would cover the text in lists and reading areas, so only small controls get them.
+    if desc and not isinstance(widget, (Gtk.ListBox, Gtk.TextView)):
         widget.set_tooltip_text(desc)
     return widget
 
@@ -515,16 +517,30 @@ def labelled(text, widget, expand=True):
     box = Gtk.Box(spacing=6)
     lab = Gtk.Label(label=text, use_underline=True, xalign=0)
     lab.set_mnemonic_widget(widget)
+    if isinstance(widget, Gtk.Entry):  # text and number boxes: give the screen reader the visible label
+        acc = widget.get_accessible()
+        if not acc.get_name():
+            acc.set_name(text.replace("_", ""))
     box.pack_start(lab, False, False, 0)
     box.pack_start(widget, expand, expand, 0)
     return box
 
 
+def wrap_label(b):
+    """Let a button's words wrap, so they are never cut off when the text is large."""
+    lab = b.get_child()
+    if isinstance(lab, Gtk.Label):
+        lab.set_line_wrap(True)
+    return b
+
+
 def button(text, cb, desc=None):
+    """Every button has words on it. desc says what it does: a tip on screen, and a screen reader description."""
     b = Gtk.Button(label=text, use_underline=True)
     b.connect("clicked", lambda *_: cb())
     if desc:
         b.set_tooltip_text(desc)
+        b.get_accessible().set_description(desc)
     return b
 
 
@@ -641,7 +657,8 @@ class ChoiceGame(Game):
         self.pack_start(self.qlab, False, False, 4)
         self.buttons = []
         for i in range(4):
-            b = Gtk.Button()
+            b = Gtk.Button(label=f"Answer {i + 1}")
+            b.set_no_show_all(True)  # hidden until there is an answer to put on it
             b.connect("clicked", self.on_choice, i)
             self.buttons.append(b)
             self.pack_start(b, False, False, 0)
@@ -731,6 +748,7 @@ class ChoiceGame(Game):
         for j, b in enumerate(self.buttons[:len(it["choices"])]):
             mark = "Right answer: " if j == it["answer"] else ("Your answer: " if j == k else "")
             b.set_label(f"_{j + 1}. " + mark + mnemonic_safe(it["choices"][j]))
+            wrap_label(b).get_child().set_xalign(0)
         self.progress.set_text(f"Question {self.i + 1} of {len(self.items)}. Score {self.score}.")
         self.feedback.set_text(msg)
         self.next_btn.set_sensitive(True)
@@ -974,7 +992,7 @@ class TypingGame(Game):
         self.entry.connect("activate", lambda *_: self.check())
         row = Gtk.Box(spacing=6)
         row.pack_start(labelled(entry_label, self.entry), True, True, 0)
-        row.pack_start(button(check_label, self.check), False, False, 0)
+        row.pack_start(button(check_label, self.check, "Enter does this too"), False, False, 0)
         self.pack_start(row, False, False, 0)
         self.feedback = text_label()
         self.pack_start(self.feedback, False, False, 4)
@@ -1002,10 +1020,10 @@ class Scramble(TypingGame):
     ROUND = 10
 
     def __init__(self, win):
-        super().__init__(win, "Your _answer", "_Check")
+        super().__init__(win, "Your _answer", "_Check answer")
         self.tool("_Hint", self.hint, "Show the next letter of the answer")
         self.tool("_Spell letters", self.spell_letters, "Read out the scrambled letters one by one")
-        self.tool("S_kip", self.skip, "Skip this word and see the answer")
+        self.tool("S_kip word", self.skip, "Skip this word and see the answer")
         self.tool("New _round", self.start, "Start a new round of words")
         self.words = []
 
@@ -1095,9 +1113,9 @@ class Anagrams(TypingGame):
     def __init__(self, win):
         super().__init__(win, "Your _word", "_Add word")
         self.tool("_Spell letters", self.spell_letters, "Read out the letters")
-        self.tool("S_huffle", self.shuffle, "Mix up the letters in a new order")
+        self.tool("Sh_uffle letters", self.shuffle, "Mix up the letters in a new order")
         self.tool("_Hint", self.hint, "Get a clue for a word you have not found")
-        self.tool("_Give up", self.give_up, "End this puzzle and show every word")
+        self.tool("_Give up and see words", self.give_up, "End this puzzle and show every word")
         self.tool("New _puzzle", self.start, "Start a new set of letters")
         self.found_view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD)
         name(self.found_view, "Words found")
@@ -1480,6 +1498,9 @@ class Window(Gtk.ApplicationWindow):
         self.connect("delete-event", self.on_close)
         self.apply_look()
         self.show_all()
+        # A Gtk.Stack ignores a choice made before its pages are shown, so choose the list of games now.
+        # Without this the Games tab opened on an unstarted game with blank buttons.
+        self.game_stack.set_visible_child_name("menu")
         self.load_chapter(self.s["book"], self.s["chapter"], self.s["verse"], focus=False)
         self.refresh_today()
         self.nb.set_current_page(P_TODAY)
@@ -1579,9 +1600,10 @@ class Window(Gtk.ApplicationWindow):
         name(self.votd_label, "Verse of the day")
         box.pack_start(self.votd_label, False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("_Listen to the verse", lambda: self.speak_text(self.votd_label.get_text())),
+        row.pack_start(button("_Listen to the verse", lambda: self.speak_text(self.votd_label.get_text()),
+                              "Hear the verse of the day read aloud"),
                        False, False, 0)
-        row.pack_start(button("Open it in the _reader", self.go_votd), False, False, 0)
+        row.pack_start(button("Open the verse in the _reader", self.go_votd, "Go to the verse of the day in the Read tab"), False, False, 0)
         box.pack_start(row, False, False, 0)
 
         box.pack_start(heading("Daily Biblical Quote"), False, False, 4)
@@ -1589,7 +1611,8 @@ class Window(Gtk.ApplicationWindow):
         name(self.quote_label, "Daily Biblical quote")
         box.pack_start(self.quote_label, False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("Listen to the q_uote", lambda: self.speak_text(self.quote_label.get_text())),
+        row.pack_start(button("Listen to the q_uote", lambda: self.speak_text(self.quote_label.get_text()),
+                              "Hear the daily Biblical quote read aloud"),
                        False, False, 0)
         box.pack_start(row, False, False, 0)
 
@@ -1619,10 +1642,13 @@ class Window(Gtk.ApplicationWindow):
         name(self.devo_view, "Devotional text", "Use the arrow keys to read it line by line.")
         box.pack_start(scrolled(self.devo_view, 220), False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("Listen to the de_votional", lambda: self.speak_text(self.devo_text())),
+        row.pack_start(button("Listen to the de_votional", lambda: self.speak_text(self.devo_text()),
+                              "Hear the devotional read aloud"),
                        False, False, 0)
-        row.pack_start(button("Open the passa_ge", self.open_devo_passage), False, False, 0)
-        self.plan_done_btn = button("_Mark today's plan reading done", self.plan_done)
+        row.pack_start(button("Open the devotional's passa_ge", self.open_devo_passage,
+                              "Go to the devotional's Bible passage in the Read tab"), False, False, 0)
+        self.plan_done_btn = button("_Mark today's plan reading done", self.plan_done,
+                                    "Finish today's reading and move to the next day of the plan")
         row.pack_start(self.plan_done_btn, False, False, 0)
         box.pack_start(row, False, False, 0)
         row = Gtk.Box(spacing=6)
@@ -1639,7 +1665,8 @@ class Window(Gtk.ApplicationWindow):
         name(self.quiz_label, "Daily quiz")
         box.pack_start(self.quiz_label, False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("Take today's _quiz", self.open_daily_quiz), False, False, 0)
+        row.pack_start(button("Take today's _quiz", self.open_daily_quiz,
+                              "Four questions about the chapters you read today"), False, False, 0)
         box.pack_start(row, False, False, 0)
 
         box.pack_start(heading("Rewards"), False, False, 4)
@@ -1647,7 +1674,8 @@ class Window(Gtk.ApplicationWindow):
         name(self.reward_label, "Rewards")
         box.pack_start(self.reward_label, False, False, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("Go to My _House", lambda: self.nb.set_current_page(P_HOUSE)), False, False, 0)
+        row.pack_start(button("Go to My _House", lambda: self.nb.set_current_page(P_HOUSE),
+                              "Spend your diamonds on your house and avatar"), False, False, 0)
         row.pack_start(button("Play advanced _trivia", lambda: self.on_pack(lamp_data.PACKS[0][0]),
                               "All the advanced trivia packs are open to everyone"), False, False, 0)
         box.pack_start(row, False, False, 0)
@@ -1857,16 +1885,16 @@ class Window(Gtk.ApplicationWindow):
         self.goto = Gtk.Entry(placeholder_text="John 3:16")
         name(self.goto, "Go to verse", "Type a book, chapter and verse, like John 3:16, then press Enter. Control+L")
         self.goto.connect("activate", lambda *_: self.go_to_text(self.goto.get_text()))
-        row1.pack_start(labelled("_Go to", self.goto), True, True, 0)
+        row1.pack_start(labelled("_Go to verse", self.goto), True, True, 0)
         box.pack_start(row1, False, False, 0)
 
         row2 = Gtk.Box(spacing=6)
-        row2.pack_start(button("_Previous chapter", lambda: self.step_chapter(-1), "Alt+P"), False, False, 0)
-        row2.pack_start(button("_Next chapter", lambda: self.step_chapter(1), "Alt+N"), False, False, 0)
+        row2.pack_start(button("_Previous chapter", lambda: self.step_chapter(-1), "Go back one chapter. Alt+P"), False, False, 0)
+        row2.pack_start(button("_Next chapter", lambda: self.step_chapter(1), "Go on to the next chapter. Alt+N"), False, False, 0)
         self.read_btn = button("Read _aloud", self.toggle_reading,
                                "Read aloud from the selected verse. F5 starts or pauses.")
         row2.pack_start(self.read_btn, False, False, 0)
-        row2.pack_start(button("_Stop", self.stop_reading, "Stop reading. Escape does this too."), False, False, 0)
+        row2.pack_start(button("_Stop reading", self.stop_reading, "Stop reading. Escape does this too."), False, False, 0)
         row2.pack_start(button("Book_mark verse", self.add_bookmark, "Bookmark the selected verse. Control+D"),
                         False, False, 0)
         box.pack_start(row2, False, False, 0)
@@ -1878,9 +1906,9 @@ class Window(Gtk.ApplicationWindow):
         self.hl_combo.connect("changed", lambda w: (self.s.__setitem__("hl_color", w.get_active_id()),
                                                     save_settings(self.s)))
         row3.pack_start(labelled("Highlight c_olor", self.hl_combo, False), False, False, 0)
-        row3.pack_start(button("_Highlight verse", self.toggle_highlight,
+        row3.pack_start(button("Highlight _verse", self.toggle_highlight,
                                "Highlight the selected verse, or remove its highlight. Control+H"), False, False, 0)
-        row3.pack_start(button("Verse of the _day", self.go_votd, "Go to today's verse"), False, False, 0)
+        row3.pack_start(button("Go to the verse of the _day", self.go_votd, "Go to today's verse"), False, False, 0)
         box.pack_start(row3, False, False, 0)
 
         self.chapter_head = heading("")
@@ -2166,11 +2194,11 @@ class Window(Gtk.ApplicationWindow):
         for s in ("Whole Bible", "Old Testament", "New Testament", "Current book"):
             self.scope.append_text(s)
         self.scope.set_active(0)
-        row.pack_start(labelled("_In", self.scope, False), False, False, 0)
+        row.pack_start(labelled("Search _in", self.scope, False), False, False, 0)
         self.whole = Gtk.CheckButton(label="_Whole words only", use_underline=True)
         self.whole.set_active(True)
         row.pack_start(self.whole, False, False, 0)
-        row.pack_start(button("_Search", self.do_search), False, False, 0)
+        row.pack_start(button("_Search the Bible", self.do_search, "Find every verse with these words"), False, False, 0)
         box.pack_start(row, False, False, 0)
         self.search_count = Gtk.Label(xalign=0)
         box.pack_start(self.search_count, False, False, 0)
@@ -2250,7 +2278,8 @@ class Window(Gtk.ApplicationWindow):
         paned.pack2(sc2, True, False)
         box.pack_start(paned, True, True, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("_Listen to the meaning", lambda: self.speak_text(self.dict_text())), False, False, 0)
+        row.pack_start(button("_Listen to the meaning", lambda: self.speak_text(self.dict_text()),
+                              "Hear the meaning of the chosen word read aloud"), False, False, 0)
         row.pack_start(button("Read the _meaning", lambda: self.dict_view.grab_focus(),
                               "Move to the meaning text so you can read it with the arrow keys"), False, False, 0)
         box.pack_start(row, False, False, 0)
@@ -2273,6 +2302,7 @@ class Window(Gtk.ApplicationWindow):
             row = Gtk.ListBoxRow()
             row.term = t
             row.add(Gtk.Label(label=t, xalign=0))
+            name(row, t)
             self.dict_list.add(row)
         self.dict_list.show_all()
         if q.strip():
@@ -2317,10 +2347,10 @@ class Window(Gtk.ApplicationWindow):
         sc.add(self.marks)
         box.pack_start(sc, True, True, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("_Open", self.open_mark), False, False, 0)
-        row.pack_start(button("_Remove", self.remove_mark, "Removes the bookmark and highlight. Delete key works too"),
+        row.pack_start(button("_Open saved verse", self.open_mark, "Go to the chosen verse in the Read tab. Enter works too"), False, False, 0)
+        row.pack_start(button("_Remove saved verse", self.remove_mark, "Removes the bookmark and highlight. Delete key works too"),
                        False, False, 0)
-        row.pack_start(button("_Listen to this list", self.read_saved), False, False, 0)
+        row.pack_start(button("_Listen to saved verses", self.read_saved, "Hear every verse in this list read aloud"), False, False, 0)
         box.pack_start(row, False, False, 0)
         self.refresh_saved()
         return box
@@ -2370,6 +2400,7 @@ class Window(Gtk.ApplicationWindow):
             row.ref = None
             row.add(Gtk.Label(label="Nothing saved here yet. In the Read tab, press Control+D to bookmark a verse "
                                     "or Control+H to highlight it.", xalign=0, wrap=True))
+            name(row, row.get_child().get_text())
             self.marks.add(row)
         self.saved_count.set_text(f"{len(items)} saved verse{'s' if len(items) != 1 else ''}.")
         self.marks.show_all()
@@ -2378,6 +2409,8 @@ class Window(Gtk.ApplicationWindow):
         row = self.marks.get_selected_row()
         if row and row.ref:
             self.go_to(*row.ref)
+        else:
+            self.announce("Choose a saved verse first.", sound="wrong", voice=False)
 
     def remove_mark(self):
         row = self.marks.get_selected_row()
@@ -2425,7 +2458,8 @@ class Window(Gtk.ApplicationWindow):
             g = cls(self)
             self.games.append(g)
             outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            back = button("_Back to games", self.show_game_menu, "Escape")
+            back = button("_Back to Kids" if cls in (KidsQuiz, StoryCheck) else "_Back to games", self.show_game_menu,
+                          "Leave this game. Escape does this too.")
             top = Gtk.Box(spacing=6)
             top.pack_start(back, False, False, 0)
             outer.pack_start(top, False, False, 0)
@@ -2499,18 +2533,20 @@ class Window(Gtk.ApplicationWindow):
         name(self.hymn_label, "About this hymn")
         box.pack_start(self.hymn_label, False, False, 0)
         row = Gtk.Box(spacing=6)
-        box.pack_start(link("_Listen to this hymn on YouTube", lambda: self.open_music(
+        box.pack_start(link("_Listen to this hymn (opens YouTube)", lambda: self.open_music(
             lamp_data.HYMNS[self.hymn_combo.get_active()][0] + " hymn",
             lamp_data.HYMNS[self.hymn_combo.get_active()][0]),
             "Opens YouTube in your web browser"), False, False, 0)
-        row.pack_start(button("Hear its _story", lambda: self.speak_text(self.hymn_label.get_text())), False, False, 0)
+        row.pack_start(button("Hear the hymn's _story", lambda: self.speak_text(self.hymn_label.get_text()),
+                              "Hear who wrote this hymn and why"), False, False, 0)
         row.pack_start(button("Read the _Bible passage", lambda: self.go_to(
-            *(parse_ref(lamp_data.HYMNS[self.hymn_combo.get_active()][3]) or (0, 1, 1)))), False, False, 0)
+            *(parse_ref(lamp_data.HYMNS[self.hymn_combo.get_active()][3]) or (0, 1, 1))),
+            "Go to this hymn's Bible passage in the Read tab"), False, False, 0)
         box.pack_start(row, False, False, 0)
 
         box.pack_start(heading("Gospel Music of All Kinds"), False, False, 4)
         for title, desc, query in lamp_data.MUSIC_STYLES:
-            box.pack_start(link(mnemonic_safe(f"{title} on YouTube. {desc}"),
+            box.pack_start(link(mnemonic_safe(f"{title}. {desc} (opens YouTube)"),
                                 lambda q=query, t=title: self.open_music(q, t),
                                 "Opens YouTube in your web browser"), False, False, 0)
 
@@ -2520,7 +2556,7 @@ class Window(Gtk.ApplicationWindow):
             self.lang_combo.append_text(lang)
         self.lang_combo.set_active(0)
         box.pack_start(labelled("L_anguage", self.lang_combo, False), False, False, 0)
-        box.pack_start(link("Open music in this lan_guage on YouTube", lambda: self.open_music(
+        box.pack_start(link("Listen to music in this lan_guage (opens YouTube)", lambda: self.open_music(
             lamp_data.MUSIC_LANGUAGES[self.lang_combo.get_active()][1],
             lamp_data.MUSIC_LANGUAGES[self.lang_combo.get_active()][0] + " music"),
             "Opens YouTube in your web browser"), False, False, 0)
@@ -2582,7 +2618,8 @@ class Window(Gtk.ApplicationWindow):
         box.pack_start(self.house_desc, False, False, 0)
         row = Gtk.Box(spacing=6)
         row.pack_start(button("_Listen to my house", lambda: self.speak_text(
-            self.avatar_desc.get_text() + " " + self.house_desc.get_text())), False, False, 0)
+            self.avatar_desc.get_text() + " " + self.house_desc.get_text()),
+            "Hear your avatar and house described"), False, False, 0)
         box.pack_start(row, False, False, 0)
 
         box.pack_start(heading("Shop"), False, False, 4)
@@ -2759,7 +2796,10 @@ class Window(Gtk.ApplicationWindow):
         self.avatar_desc.set_text(self.avatar_text())
         name(self.avatar_area, self.avatar_text())
         self.house_desc.set_text(self.house_text())
-        for child in self.shop_box.get_children():
+        old = self.shop_box.get_children()
+        focused = self.get_focus()
+        at = old.index(focused) if focused in old else None
+        for child in old:
             self.shop_box.remove(child)
         h = self.s["house"]
         for key, room, cost, pic, desc in lamp_data.HOUSE_ROOMS:
@@ -2779,12 +2819,17 @@ class Window(Gtk.ApplicationWindow):
                 have = ikey in h["items"]
                 text = f"{ipic} {iname}: in your house" if have else f"{ipic} Buy {iname} for {icost} diamonds"
                 b = Gtk.Button(label=text)
-                b.get_child().set_xalign(0)
+                wrap_label(b).get_child().set_xalign(0)
                 b.set_sensitive(not have)
                 name(b, f"{iname}, in your house" if have else f"Buy {iname} for {icost} diamonds, {idesc}")
                 b.connect("clicked", lambda _b, k=ikey, c=icost, n=iname: self.buy_item(k, c, n))
                 self.shop_box.pack_start(b, False, False, 0)
         self.shop_box.show_all()
+        if at is not None:  # after buying, stay at the same place in the shop
+            for b in self.shop_box.get_children()[at:] + self.shop_box.get_children()[:at]:
+                if isinstance(b, Gtk.Button) and b.get_sensitive():
+                    b.grab_focus()
+                    break
 
     def spend(self, cost, what):
         if self.s["diamonds"] < cost:
@@ -2829,6 +2874,7 @@ class Window(Gtk.ApplicationWindow):
             row = Gtk.ListBoxRow()
             row.item = (kind, i)
             row.add(Gtk.Label(label=label, xalign=0, wrap=True))
+            name(row, label)
             self.kids_list.add(row)
         self.kids_list.connect("row-selected", lambda _l, r: r and self.kids_show(*r.item))
         self.kids_list.connect("row-activated", lambda _l, r: self.kids_view.grab_focus())
@@ -2847,14 +2893,16 @@ class Window(Gtk.ApplicationWindow):
         paned.pack2(sc2, True, False)
         box.pack_start(paned, True, True, 0)
         row = Gtk.Box(spacing=6)
-        row.pack_start(button("_Listen to the story", lambda: self.speak_text(self.kids_text())), False, False, 0)
-        row.pack_start(button("Read it in the _Bible", lambda: self.kids_ref and self.go_to(*self.kids_ref)),
+        row.pack_start(button("_Listen to the story", lambda: self.speak_text(self.kids_text()),
+                              "Hear the chosen story or lesson read aloud"), False, False, 0)
+        row.pack_start(button("Read it in the _Bible", lambda: self.kids_ref and self.go_to(*self.kids_ref),
+                              "Go to this story in the Read tab"),
                        False, False, 0)
-        row.pack_start(button("_Answer questions", self.open_story_check,
+        row.pack_start(button("_Answer questions about it", self.open_story_check,
                               "A few multiple choice questions about this story or lesson"), False, False, 0)
-        row.pack_start(button("Kids _quiz", self.open_kids_quiz, "Six easy questions about Bible stories"),
+        row.pack_start(button("Kids Bible _quiz", self.open_kids_quiz, "Six easy questions about Bible stories"),
                        False, False, 0)
-        box.pack_end(link("_VeggieTales videos on YouTube", self.open_veggietales,
+        box.pack_end(link("_VeggieTales videos (opens YouTube)", self.open_veggietales,
                               "Opens a YouTube search for the official VeggieTales videos in your web browser. "
                               "They are not part of this app."), False, False, 0)
         box.pack_start(row, False, False, 0)
@@ -2916,22 +2964,23 @@ class Window(Gtk.ApplicationWindow):
         prow = Gtk.Box(spacing=6)
         prow.pack_start(labelled("_Person using Time For Gold Bible App", self.profile_combo, False), False, False, 0)
         prow.pack_start(button("S_witch to this person", lambda: self.switch_profile(
-            self.profile_combo.get_active_id())), False, False, 0)
+            self.profile_combo.get_active_id()), "Use the app as the person chosen in the list"), False, False, 0)
         box.pack_start(prow, False, False, 0)
         self.new_profile = Gtk.Entry()
         prow2 = Gtk.Box(spacing=6)
         prow2.pack_start(labelled("New person's _name", self.new_profile), True, True, 0)
-        prow2.pack_start(button("A_dd person", self.add_profile), False, False, 0)
+        prow2.pack_start(button("A_dd person", self.add_profile, "Make a new person with their own progress"), False, False, 0)
         box.pack_start(prow2, False, False, 0)
         prow3 = Gtk.Box(spacing=6)
         prow3.pack_start(button("Save a _backup of my progress", self.backup_progress,
                                 "Saves a file you can keep, or open in Time For Gold Bible App on your phone"), False, False, 0)
-        prow3.pack_start(button("_Restore progress from a backup", self.restore_progress), False, False, 0)
+        prow3.pack_start(button("_Restore progress from a backup", self.restore_progress,
+                                "Choose a backup file and bring that progress back"), False, False, 0)
         box.pack_start(prow3, False, False, 0)
         box.pack_start(heading("Reading and sound"), False, False, 4)
 
         def check(label, key, after=None):
-            c = Gtk.CheckButton(label=label, use_underline=True)
+            c = wrap_label(Gtk.CheckButton(label=label, use_underline=True))
             c.set_active(bool(self.s[key]))
 
             def toggled(w):
@@ -2950,7 +2999,7 @@ class Window(Gtk.ApplicationWindow):
             save_settings(self.s)
         rate.connect("value-changed", rate_changed)
         audio = Gtk.ComboBoxText()
-        audio.append("voice", "Built-in voice (espeak-ng)")
+        audio.append("voice", "Built-in voice")
         audio.append("screen reader", "My screen reader (Orca), verse by verse")
         audio.set_active_id(self.s["read_with"] if self.s["read_with"] in ("voice", "screen reader") else "voice")
 
@@ -2963,6 +3012,8 @@ class Window(Gtk.ApplicationWindow):
         box.pack_start(Gtk.Label(label="With the screen reader choice, Read aloud moves from verse to verse and "
                                        "Orca reads each one. The reading speed sets how long each verse stays.",
                                  xalign=0, wrap=True), False, False, 0)
+        box.pack_start(app_voices.voice_row(before=self.speaker.stop, get_rate=lambda: self.speaker.rate),
+                       False, False, 0)
         box.pack_start(labelled("Reading _speed, words per minute", rate, False), False, False, 0)
         check("Say verse _numbers when reading aloud", "numbers")
         check("Keep reading into the next _chapter", "auto_next")
@@ -2986,8 +3037,8 @@ class Window(Gtk.ApplicationWindow):
         box.pack_start(labelled("_Colors", look, False), False, False, 0)
         row = Gtk.Box(spacing=6)
         row.pack_start(button("_Test the voice", lambda: self.speaker.say(
-            "The LORD is my shepherd; I shall not want.", urgent=True)), False, False, 0)
-        row.pack_start(button("Keyboard _help", self.show_help, "F1"), False, False, 0)
+            "The LORD is my shepherd; I shall not want.", urgent=True), "Hear a sample of the built-in voice"), False, False, 0)
+        row.pack_start(button("Keyboard _help", self.show_help, "List every keyboard shortcut. F1"), False, False, 0)
         box.pack_start(row, False, False, 0)
 
         about = text_label()
@@ -3071,7 +3122,9 @@ class Window(Gtk.ApplicationWindow):
     def apply_look(self):
         css = ".question { font-size: 125%; font-weight: bold; }\n"
         # The chosen tab, web links and keyboard focus must be easy to see in every look.
-        css += (".maintabs > header tab { padding: 8px 12px; }\n"
+        css += (".maintabs > header tab { padding: 8px 12px; border: 1px solid #857a96; margin: 2px; }\n"
+                ".maintabs > header tab label, button label { opacity: 1; font-weight: bold; }\n"
+                "button { border: 1px solid #857a96; min-height: 28px; }\n"
                 ".maintabs > header tab:checked, .maintabs > header tab:checked label "
                 "{ background-color: #5b3a8c; background-image: none; color: #ffffff; font-weight: bold; }\n"
                 ".weblink label { text-decoration-line: underline; }\n"

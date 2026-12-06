@@ -307,6 +307,32 @@ def run_tests(app):
         win.focus_page()
         f = win.get_focus()
         check(f is not None and f.is_ancestor(win.pages[n]), f"focus goes into the {title} tab")
+    # ---- every button, tab and box has a visible label and a name for the screen reader ----
+    check(win.game_stack.get_visible_child_name() == "menu", "the Games tab opens on the list of games")
+
+    def controls(w):
+        if isinstance(w, (Gtk.Button, Gtk.Entry, Gtk.ComboBox, Gtk.ListBox, Gtk.TextView, Gtk.ListBoxRow)):
+            yield w
+        if isinstance(w, Gtk.Container) and not isinstance(w, Gtk.ComboBox):
+            for c in w.get_children():
+                yield from controls(c)
+    win.dict_entry.set_text("lamp")
+    for n, page in enumerate(win.pages):
+        tab = win.nb.get_tab_label(page)
+        check(tab.get_text() == lb.TAB_TITLES[n] and tab.get_visible(), f"tab {n} has a visible label")
+        for w in controls(page):
+            where = f"{type(w).__name__} in {lb.TAB_TITLES[n]}"
+            check((w.get_accessible().get_name() or "").strip(), f"screen reader name: {where}")
+            if isinstance(w, Gtk.Button):
+                check((w.get_label() or "").strip(), f"visible label: {where}")
+    for g in win.games:
+        if isinstance(g, lb.StoryCheck):
+            g.topic = lamp_data.KIDS_STORIES[0][0]
+        win.open_game(g)
+        for w in controls(g):
+            if isinstance(w, Gtk.Button) and w.get_mapped():
+                check(w.get_label().strip(), f"visible label in {g.title}")
+    win.show_game_menu()
     opened = []
     real_open, win.open_web = win.open_web, lambda url, what: opened.append(url)
 
