@@ -1,4 +1,4 @@
-# The Android tools needed to build Lamp Bible for Android.
+# The Android tools needed to build Time For Gold Bible App for Android.
 let
   pkgs = import <nixpkgs> {
     config = { allowUnfree = true; android_sdk.accept_license = true; };

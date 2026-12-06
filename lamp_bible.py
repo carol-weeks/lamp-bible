@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lamp Bible: the whole Bible plus Bible games, for blind and sighted people.
+"""Time For Gold Bible App: the whole Bible plus Bible games, for blind and sighted people.
 
 GTK3 app for NixOS. Read the King James Version or the World English Bible,
 listen to it read aloud, search, bookmark, and play nine Bible games.
@@ -37,7 +37,7 @@ try:
 except (ValueError, ImportError):
     Gst = None
 
-APP_NAME = "Lamp Bible"
+APP_NAME = "Time For Gold Bible App"
 HERE = os.path.dirname(os.path.realpath(__file__))
 DATA = HERE
 for _cand in (os.path.join(HERE, "..", "share", "lamp-bible"), HERE):
@@ -1632,7 +1632,7 @@ class Window(Gtk.ApplicationWindow):
         if not hasattr(self, "today_summary"):
             return
         self.today_summary.set_text(self.streak_text() + f" You earn {DIAMONDS_PER_DAY} diamonds for each day "
-                                    "you open Lamp Bible.")
+                                    "you open Time For Gold Bible App.")
         b, c, v = self.votd()
         self.votd_label.set_text(f"{ref_text(b, c, v)}. {self.bible.verse(b, c, v)}")
         qb, qc, qv = self.daily_quote()
@@ -2894,7 +2894,7 @@ class Window(Gtk.ApplicationWindow):
             self.profile_combo.append(p, p)
         self.profile_combo.set_active_id(self.s["_profile"])
         prow = Gtk.Box(spacing=6)
-        prow.pack_start(labelled("_Person using Lamp Bible", self.profile_combo, False), False, False, 0)
+        prow.pack_start(labelled("_Person using Time For Gold Bible App", self.profile_combo, False), False, False, 0)
         prow.pack_start(button("S_witch to this person", lambda: self.switch_profile(
             self.profile_combo.get_active_id())), False, False, 0)
         box.pack_start(prow, False, False, 0)
@@ -2905,7 +2905,7 @@ class Window(Gtk.ApplicationWindow):
         box.pack_start(prow2, False, False, 0)
         prow3 = Gtk.Box(spacing=6)
         prow3.pack_start(button("Save a _backup of my progress", self.backup_progress,
-                                "Saves a file you can keep, or open in Lamp Bible on your phone"), False, False, 0)
+                                "Saves a file you can keep, or open in Time For Gold Bible App on your phone"), False, False, 0)
         prow3.pack_start(button("_Restore progress from a backup", self.restore_progress), False, False, 0)
         box.pack_start(prow3, False, False, 0)
         box.pack_start(heading("Reading and sound"), False, False, 4)
@@ -3013,7 +3013,7 @@ class Window(Gtk.ApplicationWindow):
         d.set_do_overwrite_confirmation(True)
         docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or os.path.expanduser("~")
         d.set_current_folder(docs)
-        d.set_current_name(f"Lamp Bible backup, {self.s['_profile']}, {datetime.date.today().isoformat()}.json")
+        d.set_current_name(f"Time For Gold Bible App backup, {self.s['_profile']}, {datetime.date.today().isoformat()}.json")
         if d.run() == Gtk.ResponseType.ACCEPT:
             path = d.get_filename()
             try:
@@ -3028,7 +3028,7 @@ class Window(Gtk.ApplicationWindow):
         d = Gtk.FileChooserDialog(title="Restore from a backup", transient_for=self, action=Gtk.FileChooserAction.OPEN)
         d.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Open", Gtk.ResponseType.ACCEPT)
         f = Gtk.FileFilter()
-        f.set_name("Lamp Bible backups")
+        f.set_name("Time For Gold Bible App backups")
         f.add_pattern("*.json")
         d.add_filter(f)
         ok = False
@@ -3045,7 +3045,7 @@ class Window(Gtk.ApplicationWindow):
                 self.refresh_saved()
                 self.announce("Progress restored from the backup.", sound="win", voice=False)
             else:
-                self.announce("That file is not a Lamp Bible backup.", sound="wrong", voice=False)
+                self.announce("That file is not a Time For Gold Bible App backup.", sound="wrong", voice=False)
         d.destroy()
 
     def apply_look(self):

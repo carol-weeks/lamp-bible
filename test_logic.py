@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks for Lamp Bible: data, references, and many simulated rounds of every game.
+"""Checks for Time For Gold Bible App: data, references, and many simulated rounds of every game.
 
 Run: nix-shell --run "python3 test_logic.py"   (needs a display; uses a temporary settings folder)
 """

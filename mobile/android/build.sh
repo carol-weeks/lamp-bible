@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Lamp Bible for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
+# Build Time For Gold Bible App for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
 # Makes build/LampBible.apk with the game from ../www, signed with release.keystore.
 # Keep release.keystore and its password file safe (they are not in git):
 # phones only accept updates signed with the same key.
@@ -27,7 +27,7 @@ if [ ! -f release.keystore ]; then
   chmod 600 release.keystore.password
   keytool -genkeypair -keystore release.keystore -storepass "$PASS" -keypass "$PASS" \
     -alias lampbible -keyalg RSA -keysize 3072 -validity 10000 \
-    -dname "CN=Lamp Bible" >/dev/null 2>&1
+    -dname "CN=Time For Gold Bible App" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks release.keystore --ks-key-alias lampbible \
   --ks-pass file:release.keystore.password --out build/LampBible.apk build/aligned.apk
