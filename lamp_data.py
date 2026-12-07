@@ -1,4 +1,4 @@
-"""Game content for Time For Gold Bible App: trivia, quotes, true or false, word lists and well-known verses.
+"""Game content for Time For Gold Bible: trivia, quotes, true or false, word lists and well-known verses.
 
 Every question gives a Bible reference so players can look the answer up.
 """
@@ -427,7 +427,7 @@ PLANS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Daily devotionals, one for each day of the month. Written for Time For Gold Bible App.
+# Daily devotionals, one for each day of the month. Written for Time For Gold Bible.
 # (title, passage, reading, prayer)
 # ---------------------------------------------------------------------------
 DEVOTIONALS = [
@@ -958,7 +958,7 @@ AVATAR_OPTIONS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Music: classic hymns (background written for Time For Gold Bible App; songs open on YouTube),
+# Music: classic hymns (background written for Time For Gold Bible; songs open on YouTube),
 # gospel music styles, and gospel music in other languages.
 # (title, writer, year, Bible passage, background)
 # ---------------------------------------------------------------------------

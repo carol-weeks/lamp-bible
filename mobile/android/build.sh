@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build Time For Gold Bible App for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
-# Makes build/LampBible.apk with the game from ../www, signed with release.keystore.
+# Build Time For Gold Bible for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
+# Makes build/TimeForGoldBible.apk with the game from ../www, signed with release.keystore.
 # Keep release.keystore and its password file safe (they are not in git):
 # phones only accept updates signed with the same key.
 set -euo pipefail
 cd "$(dirname "$0")"
 BT=$ANDROID_HOME/build-tools/35.0.0
 JAR=$ANDROID_HOME/platforms/android-35/android.jar
-VERSION_CODE=${VERSION_CODE:-1}
-VERSION_NAME=${VERSION_NAME:-1.0}
+VERSION_CODE=${VERSION_CODE:-4}
+VERSION_NAME=${VERSION_NAME:-1.4.0}
 rm -rf build && mkdir -p build/gen build/classes build/dex build/assets
 cp -r ../www build/assets/www
 "$BT/aapt2" compile --dir res -o build/res.zip
@@ -27,9 +27,9 @@ if [ ! -f release.keystore ]; then
   chmod 600 release.keystore.password
   keytool -genkeypair -keystore release.keystore -storepass "$PASS" -keypass "$PASS" \
     -alias lampbible -keyalg RSA -keysize 3072 -validity 10000 \
-    -dname "CN=Time For Gold Bible App" >/dev/null 2>&1
+    -dname "CN=Time For Gold Bible" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks release.keystore --ks-key-alias lampbible \
-  --ks-pass file:release.keystore.password --out build/LampBible.apk build/aligned.apk
-"$BT/apksigner" verify build/LampBible.apk
-echo "Built build/LampBible.apk"
+  --ks-pass file:release.keystore.password --out build/TimeForGoldBible.apk build/aligned.apk
+"$BT/apksigner" verify build/TimeForGoldBible.apk
+echo "Built build/TimeForGoldBible.apk"

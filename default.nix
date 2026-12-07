@@ -1,8 +1,8 @@
 { pkgs ? import <nixpkgs> { } }:
 
 pkgs.python3Packages.buildPythonApplication {
-  pname = "lamp-bible";
-  version = "1.3.0";
+  pname = "time-for-gold-bible";
+  version = "1.4.0";
   format = "other";
   src = ./.;
 
@@ -19,10 +19,10 @@ pkgs.python3Packages.buildPythonApplication {
   dontWrapGApps = true;
   installPhase = ''
     install -Dm644 app_voices.py $out/${pkgs.python3.sitePackages}/app_voices.py
-    install -Dm755 lamp_bible.py $out/bin/lamp-bible
-    install -Dm644 lamp_data.py $out/share/lamp-bible/lamp_data.py
-    install -Dm644 -t $out/share/lamp-bible/data data/*.gz
-    install -Dm644 lamp-bible.desktop $out/share/applications/lamp-bible.desktop
+    install -Dm755 time_for_gold_bible.py $out/bin/time-for-gold-bible
+    install -Dm644 lamp_data.py $out/share/time-for-gold-bible/lamp_data.py
+    install -Dm644 -t $out/share/time-for-gold-bible/data data/*.gz
+    install -Dm644 time-for-gold-bible.desktop $out/share/applications/time-for-gold-bible.desktop
   '';
   preFixup = ''
     makeWrapperArgs+=("''${gappsWrapperArgs[@]}" --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.espeak-ng pkgs.procps ]})
@@ -31,6 +31,6 @@ pkgs.python3Packages.buildPythonApplication {
   meta = {
     description = "The whole Bible, devotionals, a Bible dictionary and Bible games, for blind and sighted people";
     license = pkgs.lib.licenses.agpl3Plus;
-    mainProgram = "lamp-bible";
+    mainProgram = "time-for-gold-bible";
   };
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks for Time For Gold Bible App: data, references, and many simulated rounds of every game.
+"""Checks for Time For Gold Bible: data, references, and many simulated rounds of every game.
 
 Run: nix-shell --run "python3 test_logic.py"   (needs a display; uses a temporary settings folder)
 """
@@ -14,7 +14,7 @@ os.environ["XDG_CONFIG_HOME"] = os.path.join(tmp, "config")
 os.environ["XDG_CACHE_HOME"] = os.path.join(tmp, "cache")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import lamp_bible as lb  # noqa: E402
+import time_for_gold_bible as lb  # noqa: E402
 import lamp_data  # noqa: E402
 from gi.repository import GLib, Gtk  # noqa: E402
 

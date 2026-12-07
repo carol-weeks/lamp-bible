@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Time For Gold Bible App
+Name=Time For Gold Bible
 GenericName=Bible Reader and Games
 Comment=Read and listen to the whole Bible, devotionals, a Bible dictionary, kids stories and Bible games. Works with screen readers.
-Exec=/home/carol/Projects/lamp-bible/result/bin/lamp-bible
+Exec=/home/carol/Projects/time-for-gold-bible/result/bin/time-for-gold-bible
 Icon=accessories-dictionary
 Terminal=false
 Categories=Education;Game;Accessibility;GTK;

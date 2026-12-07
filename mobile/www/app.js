@@ -1,5 +1,5 @@
 /*
- * Time For Gold Bible App for phones. The same features as the desktop app, built for TalkBack and touch.
+ * Time For Gold Bible for phones. The same features as the desktop app, built for TalkBack and touch.
  * Copyright (C) 2026 carol. GNU AGPL v3 or later.
  */
 "use strict";
@@ -283,7 +283,7 @@ function showTab(name, focus = true) {
   }
   for (const s of document.querySelectorAll(".tab")) s.hidden = s.id !== "tab-" + name;
   renderers[name]();
-  document.title = TAB_NAMES[name] + " - Time For Gold Bible App";
+  document.title = TAB_NAMES[name] + " - Time For Gold Bible";
   if (focus) { const hd = document.getElementById("h-" + name); if (hd) hd.focus(); }
 }
 function section(name) { const s = document.getElementById("tab-" + name); s.replaceChildren(); return s; }
@@ -295,7 +295,7 @@ renderers.today = () => {
   if (msg) announce("A new day! " + msg, { sound: "win", voice: false });
   const s = section("today");
   s.append(heading("today", "Today"),
-    h("p", { class: "card" }, streakText() + ` You earn ${DIAMONDS_PER_DAY} diamonds each day you open Time For Gold Bible App.`));
+    h("p", { class: "card" }, streakText() + ` You earn ${DIAMONDS_PER_DAY} diamonds each day you open Time For Gold Bible.`));
   const [vb, vc, vv] = votd();
   const vText = `${refText(vb, vc, vv)}. ${verse(vb, vc, vv)}`;
   s.append(h("h3", {}, "Verse of the Day"), h("p", { class: "card" }, vText),
@@ -1093,7 +1093,7 @@ renderers.settings = () => {
   const set = (k, after) => v => { S[k] = v; save(); if (after) after(); };
   s.append(h("h3", {}, "People and progress"),
     h("p", {}, "Progress saves by itself all the time. Each person can have their own streak, diamonds, house, avatar, bookmarks and scores."),
-    h("div", { class: "row" }, select("Person using Time For Gold Bible App", listProfiles().map(n => [n, n]), PROFILE, v => switchProfile(v))));
+    h("div", { class: "row" }, select("Person using Time For Gold Bible", listProfiles().map(n => [n, n]), PROFILE, v => switchProfile(v))));
   const newName = h("input", { type: "text", maxlength: "30", "aria-label": "New person's name" });
   s.append(h("div", { class: "row" }, newName, btn("Add person", () => {
     const n = newName.value.replace(/[^A-Za-z0-9 _-]/g, "").trim();
@@ -1102,14 +1102,14 @@ renderers.settings = () => {
     switchProfile(n);
   })));
   const box = h("textarea", { rows: "4", "aria-label": "Backup code", style: "width:100%" });
-  s.append(h("p", {}, "Backup: copy your backup code to keep it safe or move it to Time For Gold Bible App on your computer. To restore, paste a backup code or the text of a backup file below."),
+  s.append(h("p", {}, "Backup: copy your backup code to keep it safe or move it to Time For Gold Bible on your computer. To restore, paste a backup code or the text of a backup file below."),
     box, h("div", { class: "row" },
       btn("Show and copy my backup code", () => { box.value = exportProgress(); box.select();
         if (navigator.clipboard) navigator.clipboard.writeText(box.value).catch(() => {});
         announce("Your backup code is in the box and copied, if your phone allows copying.", { voice: false }); }),
       btn("Restore from the code in the box", () => {
         if (importProgress(box.value)) { announce("Progress restored from the backup.", { sound: "win", voice: false }); renderers.settings(); }
-        else announce("That is not a Time For Gold Bible App backup code.", { sound: "wrong", voice: false });
+        else announce("That is not a Time For Gold Bible backup code.", { sound: "wrong", voice: false });
       })),
     h("h3", {}, "Reading and sound"));
   s.append(h("div", { class: "row" }, select("Read aloud with", [["voice", "The phone's voice"], ["screen reader", "My screen reader (TalkBack), verse by verse"]], S.readWith, set("readWith", stopReading))),
@@ -1121,9 +1121,9 @@ renderers.settings = () => {
     h("div", { class: "row" }, select("Text size", [[16, "Small"], [18, "Normal"], [22, "Large"], [26, "Extra large"], [32, "Huge"]], S.size, v => { S.size = +v; save(); applyLook(); })),
     h("div", { class: "row" }, select("Colors", [["system", "Light"], ["dark", "Dark"], ["contrast", "High contrast"]], S.look, v => { S.look = v; save(); applyLook(); })),
     h("div", { class: "row" }, btn("Test the voice", () => sayNow("The LORD is my shepherd; I shall not want."))),
-    h("p", { class: "card" }, "About Time For Gold Bible App. The King James Version and the World English Bible are in the public domain, from eBible.org. " +
+    h("p", { class: "card" }, "About Time For Gold Bible. The King James Version and the World English Bible are in the public domain, from eBible.org. " +
       "The New King James Version is copyrighted, so it cannot be included. Easton's Bible Dictionary (1897) is in the public domain. " +
-      "The devotionals, kids stories and questions were written for Time For Gold Bible App. Licensed under the GNU AGPL version 3 or later."));
+      "The devotionals, kids stories and questions were written for Time For Gold Bible. Licensed under the GNU AGPL version 3 or later."));
 };
 function applyLook() {
   document.documentElement.style.setProperty("--size", S.size + "px");
@@ -1166,6 +1166,6 @@ tablist.addEventListener("keydown", e => {
   const msg = checkIn();
   showTab("today", false);
   const [b, c, v] = votd();
-  announce(`Welcome to Time For Gold Bible App. ${msg || streakText()} Verse of the day, ${refText(b, c, v)}: ${verse(b, c, v)}`, { sound: "start", atk: false });
+  announce(`Welcome to Time For Gold Bible. ${msg || streakText()} Verse of the day, ${refText(b, c, v)}: ${verse(b, c, v)}`, { sound: "start", atk: false });
   document.getElementById("h-today").focus();
 })();

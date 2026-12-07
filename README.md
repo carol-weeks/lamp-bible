@@ -1,8 +1,8 @@
-# Time For Gold Bible App
+# Time For Gold Bible
 
 "Thy word is a lamp unto my feet, and a light unto my path." Psalm 119:105
 
-Time For Gold Bible App is a Bible app for blind and sighted people, for NixOS with GTK3, plus an Android version.
+Time For Gold Bible is a Bible app for blind and sighted people, for NixOS with GTK3, plus an Android version.
 Every control works from the keyboard and is labelled for the Orca screen reader (and TalkBack on Android).
 
 ## What is inside
@@ -15,7 +15,7 @@ Every control works from the keyboard and is labelled for the Orca screen reader
   The **Saved Verses** tab lists them all, with a filter for bookmarks or each highlight color.
 - **Today**: daily streak, 4 diamonds for every day of your streak, Verse of the Day,
   Daily Biblical Quote, devotionals and a daily 4 question quiz on what you read that day.
-- **Devotionals**: 31 daily devotionals written for Time For Gold Bible App, reshuffled every month and paired with a
+- **Devotionals**: 31 daily devotionals written for Time For Gold Bible, reshuffled every month and paired with a
   different verse and question each day; devotionals on 12 topics; Psalm and Proverb of the day;
   four reading plans.
 - **My House**: spend diamonds on rooms and furniture, and design your own avatar. Every picture has a spoken
@@ -42,7 +42,7 @@ Control+D bookmark. Control+H highlight. Alt+N and Alt+P next and previous chapt
 
 ## Build and run
 
-    nix-build && ./result/bin/lamp-bible
+    nix-build && ./result/bin/time-for-gold-bible
     nix-shell --run "python3 test_logic.py"     # checks
 
 Android: the phone app is in `mobile/`. `mobile/www` is the app itself and `mobile/android` wraps it for
@@ -55,12 +55,12 @@ After changing `lamp_data.py`, run `python3 mobile/tools/export_data.py` to upda
   public domain, from eBible.org.
 - Easton's Bible Dictionary (1897): public domain, from the Christian Classics Ethereal Library.
 - The New King James Version and Our Daily Bread devotionals are copyrighted, so they are not included.
-  Time For Gold Bible App's devotionals, kids stories, questions and reflections were written for this app.
-  VeggieTales belongs to its owners; Time For Gold Bible App only opens a YouTube search for it.
+  Time For Gold Bible's devotionals, kids stories, questions and reflections were written for this app.
+  VeggieTales belongs to its owners; Time For Gold Bible only opens a YouTube search for it.
 
 ## License
 
-Time For Gold Bible App's code and its own writing are licensed under the GNU Affero General Public License,
+Time For Gold Bible's code and its own writing are licensed under the GNU Affero General Public License,
 version 3 or later (AGPL-3.0). See LICENSE. The Bible texts and dictionary are in the public domain.
 
 ## Voices

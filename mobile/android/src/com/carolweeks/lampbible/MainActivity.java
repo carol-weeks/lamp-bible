@@ -1,5 +1,5 @@
 /*
- * Time For Gold Bible App for Android. Shows the app (assets/www) in a WebView and connects it to
+ * Time For Gold Bible for Android. Shows the app (assets/www) in a WebView and connects it to
  * Android: TalkBack announcements, the phone's text-to-speech voice, web links and the Back button.
  * Copyright (C) 2026 carol. GNU AGPL v3 or later.
  */
@@ -48,7 +48,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         s.setTextZoom(100); // the app has its own Text size setting
         web.setWebViewClient(new AssetClient());
         web.addJavascriptInterface(new Bridge(), "AppNative");
-        web.setContentDescription("Time For Gold Bible App");
+        web.setContentDescription("Time For Gold Bible");
         setContentView(web);
         tts = new TextToSpeech(this, this);
         if (state != null) web.restoreState(state);
